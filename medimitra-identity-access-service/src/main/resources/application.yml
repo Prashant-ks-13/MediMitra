@@ -26,6 +26,7 @@ medimitra:
       client-secret: changeme
     consent:
       base-url: http://localhost:8083
+      audience: medimitra-consent-access
 
   identity:
     keycloak:

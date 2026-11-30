@@ -122,9 +122,18 @@ public class MediMitraSecurityProperties {
         }
     }
 
-    /** Where to reach Consent &amp; Access for {@code /access/check}. */
+    /** Where to reach Consent &amp; Access for {@code /access/check}, and the audience to request a service token for. */
     public static class Consent {
         private String baseUrl;
+        private String audience;
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
 
         public String getBaseUrl() {
             return baseUrl;
