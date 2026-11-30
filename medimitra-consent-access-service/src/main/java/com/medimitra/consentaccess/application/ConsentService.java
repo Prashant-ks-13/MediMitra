@@ -29,6 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
  * patient-only: only the patient who owns {@code patientId} may grant/list/revoke their own
  * consents — ownership is resolved via {@link PatientOwnershipClient} since this service has no
  * local copy of Patient Profile's data.
+ *
+ * <p>{@link #autoGrant} is the other entry point: system-initiated grants from
+ * {@code family-link.accepted}/{@code appointment.checked_in} consumers, where the event itself
+ * (a mutually-accepted family link, a real visit check-in) already establishes legitimacy — there
+ * is no "requesting user" to check ownership against, so it deliberately skips {@link #requireOwner}.
  */
 public class ConsentService {
 
@@ -66,9 +71,33 @@ public class ConsentService {
             String purpose,
             Instant validUntil) {
         requireOwner(patientId, requestingUserId);
+        return createAndSave(patientId, requestingUserRegion, granteeId, granteeType, scopes, actions, purpose, validUntil);
+    }
+
+    @Transactional
+    public Consent autoGrant(
+            UUID patientId,
+            Region region,
+            UUID granteeId,
+            GranteeType granteeType,
+            Set<DataScope> scopes,
+            Set<ConsentAction> actions,
+            String purpose,
+            Instant validUntil) {
+        return createAndSave(patientId, region, granteeId, granteeType, scopes, actions, purpose, validUntil);
+    }
+
+    private Consent createAndSave(
+            UUID patientId,
+            Region region,
+            UUID granteeId,
+            GranteeType granteeType,
+            Set<DataScope> scopes,
+            Set<ConsentAction> actions,
+            String purpose,
+            Instant validUntil) {
         Instant now = clockProvider.now();
-        Consent consent = Consent.grant(
-                idGenerator.newId(), patientId, requestingUserRegion, granteeId, granteeType, scopes, actions, purpose, validUntil, now);
+        Consent consent = Consent.grant(idGenerator.newId(), patientId, region, granteeId, granteeType, scopes, actions, purpose, validUntil, now);
         policy.validate(consent);
         repository.save(consent);
         eventPublisher.publish(EventEnvelope.<ConsentGrantedV1>builder()
