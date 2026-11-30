@@ -6,6 +6,7 @@ import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.common.security.ServiceTokenProvider;
 import com.medimitra.common.security.TokenDenylist;
 import com.medimitra.identityaccess.application.AuthenticationService;
+import com.medimitra.identityaccess.application.UserLookupService;
 import com.medimitra.identityaccess.application.UserProfileService;
 import com.medimitra.identityaccess.application.UserRegistrationService;
 import com.medimitra.identityaccess.application.port.KeycloakClient;
@@ -75,5 +76,10 @@ public class IdentityAccessConfiguration {
     @Bean
     public UserProfileService userProfileService(UserAccountRepository repository) {
         return new UserProfileService(repository);
+    }
+
+    @Bean
+    public UserLookupService userLookupService(UserAccountRepository repository) {
+        return new UserLookupService(repository);
     }
 }
