@@ -5,6 +5,7 @@ import com.medimitra.scheduling.domain.Slot;
 import com.medimitra.scheduling.domain.SlotStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
@@ -30,6 +31,21 @@ public class JpaSlotRepository implements SlotRepository {
                 .stream()
                 .map(JpaSlotRepository::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Optional<Slot> findById(UUID id) {
+        return jpaRepository.findById(id).map(JpaSlotRepository::toDomain);
+    }
+
+    @Override
+    public boolean tryHold(UUID slotId, UUID holdId, Instant heldUntil, Instant now) {
+        return jpaRepository.tryHold(slotId, holdId, heldUntil, now) == 1;
+    }
+
+    @Override
+    public void release(UUID slotId, UUID holdId) {
+        jpaRepository.release(slotId, holdId);
     }
 
     @Override

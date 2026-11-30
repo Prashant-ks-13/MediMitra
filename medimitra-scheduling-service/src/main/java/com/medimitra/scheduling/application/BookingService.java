@@ -1,0 +1,113 @@
+package com.medimitra.scheduling.application;
+
+import com.medimitra.common.contracts.event.AppointmentBookedV1;
+import com.medimitra.common.contracts.event.AppointmentCancelledV1;
+import com.medimitra.common.core.ClockProvider;
+import com.medimitra.common.core.IdGenerator;
+import com.medimitra.common.core.Region;
+import com.medimitra.common.core.exception.ConsentRequiredException;
+import com.medimitra.common.core.exception.InvalidStateTransitionException;
+import com.medimitra.common.core.exception.ResourceNotFoundException;
+import com.medimitra.common.core.exception.SlotUnavailableException;
+import com.medimitra.common.messaging.EventEnvelope;
+import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.common.security.RequiresConsent;
+import com.medimitra.scheduling.SchedulingErrorCodes;
+import com.medimitra.scheduling.application.port.AppointmentRepository;
+import com.medimitra.scheduling.application.port.SlotRepository;
+import com.medimitra.scheduling.domain.Appointment;
+import com.medimitra.scheduling.domain.Slot;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Backs {@code POST /appointments} and {@code POST /appointments/{id}/cancel}. {@code hold} always
+ * checks {@code @RequiresConsent(action = "BOOK_ON_BEHALF")} — including for a patient booking
+ * their own appointment, since Consent &amp; Access's {@code SelfAccessRule} already allows a
+ * patient on their own data regardless of which action is asked, so this single check covers both
+ * self-booking and caregiver booking-on-behalf without needing two code paths. CONFIRMED and
+ * everything after it is deferred until Payment and the saga orchestrator it's deployed with exist
+ * (README section 10.5) — this service only ever reaches {@code PENDING_PAYMENT} or {@code CANCELLED}.
+ */
+public class BookingService {
+
+    private final SlotRepository slotRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final EventPublisher eventPublisher;
+    private final ClockProvider clockProvider;
+    private final IdGenerator idGenerator;
+    private final Duration holdTtl;
+
+    public BookingService(
+            SlotRepository slotRepository,
+            AppointmentRepository appointmentRepository,
+            EventPublisher eventPublisher,
+            ClockProvider clockProvider,
+            IdGenerator idGenerator,
+            Duration holdTtl) {
+        this.slotRepository = slotRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.eventPublisher = eventPublisher;
+        this.clockProvider = clockProvider;
+        this.idGenerator = idGenerator;
+        this.holdTtl = holdTtl;
+    }
+
+    @RequiresConsent(action = "BOOK_ON_BEHALF", patientIdParam = "patientId")
+    @Transactional
+    public Appointment hold(UUID patientId, UUID bookedBy, UUID slotId, Region region, String mode) {
+        Instant now = clockProvider.now();
+        UUID holdId = idGenerator.newId();
+        Instant heldUntil = now.plus(holdTtl);
+        if (!slotRepository.tryHold(slotId, holdId, heldUntil, now)) {
+            throw new SlotUnavailableException(SchedulingErrorCodes.SLOT_TAKEN, "slot " + slotId + " is not available");
+        }
+        Slot slot = slotRepository
+                .findById(slotId)
+                .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no slot " + slotId));
+        Appointment appointment = Appointment.hold(idGenerator.newId(), slotId, holdId, patientId, bookedBy, mode, now);
+        appointmentRepository.save(appointment);
+        eventPublisher.publish(EventEnvelope.<AppointmentBookedV1>builder()
+                .eventId(idGenerator.newId())
+                .eventType("booked")
+                .aggregateType("appointment")
+                .aggregateId(appointment.id().toString())
+                .region(region)
+                .occurredAt(now)
+                .producer("scheduling")
+                .payload(new AppointmentBookedV1(appointment.id(), slotId, patientId, slot.doctorId(), bookedBy, mode, heldUntil, now))
+                .build());
+        return appointment;
+    }
+
+    @Transactional
+    public Appointment cancel(UUID appointmentId, UUID requestingUserId, Region region, String reason) {
+        Appointment appointment = appointmentRepository
+                .findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no appointment " + appointmentId));
+        if (!appointment.bookedBy().equals(requestingUserId)) {
+            throw new ConsentRequiredException(SchedulingErrorCodes.NOT_THE_BOOKER, "caller did not book appointment " + appointmentId);
+        }
+        if (appointment.isCancelled()) {
+            throw new InvalidStateTransitionException(
+                    SchedulingErrorCodes.ALREADY_CANCELLED, "appointment " + appointmentId + " is already cancelled");
+        }
+        Instant now = clockProvider.now();
+        slotRepository.release(appointment.slotId(), appointment.holdId());
+        Appointment cancelled = appointment.cancel(reason, now);
+        appointmentRepository.save(cancelled);
+        eventPublisher.publish(EventEnvelope.<AppointmentCancelledV1>builder()
+                .eventId(idGenerator.newId())
+                .eventType("cancelled")
+                .aggregateType("appointment")
+                .aggregateId(appointmentId.toString())
+                .region(region)
+                .occurredAt(now)
+                .producer("scheduling")
+                .payload(new AppointmentCancelledV1(appointmentId, requestingUserId, reason, now))
+                .build());
+        return cancelled;
+    }
+}
