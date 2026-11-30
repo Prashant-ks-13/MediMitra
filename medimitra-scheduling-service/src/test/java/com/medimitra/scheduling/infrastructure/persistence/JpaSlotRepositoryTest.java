@@ -73,6 +73,26 @@ class JpaSlotRepositoryTest {
     }
 
     @Test
+    void findExpiredHoldsReturnsOnlyHeldSlotsPastTheirHeldUntil() {
+        JpaSlotRepository repository = new JpaSlotRepository(jpaRepository);
+        Instant start = Instant.parse("2026-01-05T09:00:00Z");
+        UUID expiredId = UUID.randomUUID();
+        UUID stillHeldId = UUID.randomUUID();
+        UUID openId = UUID.randomUUID();
+        repository.saveAll(List.of(
+                Slot.open(expiredId, UUID.randomUUID(), start, start.plusSeconds(1800)),
+                Slot.open(stillHeldId, UUID.randomUUID(), start, start.plusSeconds(1800)),
+                Slot.open(openId, UUID.randomUUID(), start, start.plusSeconds(1800))));
+        repository.tryHold(expiredId, UUID.randomUUID(), start.plusSeconds(600), start);
+        repository.tryHold(stillHeldId, UUID.randomUUID(), start.plusSeconds(2000), start);
+
+        List<Slot> expired = repository.findExpiredHolds(start.plusSeconds(700));
+
+        assertEquals(1, expired.size());
+        assertEquals(expiredId, expired.get(0).id());
+    }
+
+    @Test
     void tryHoldClaimsAnOpenSlot() {
         JpaSlotRepository repository = new JpaSlotRepository(jpaRepository);
         UUID slotId = UUID.randomUUID();

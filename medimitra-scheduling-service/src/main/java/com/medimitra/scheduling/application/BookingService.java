@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  * patient on their own data regardless of which action is asked, so this single check covers both
  * self-booking and caregiver booking-on-behalf without needing two code paths. CONFIRMED and
  * everything after it is deferred until Payment and the saga orchestrator it's deployed with exist
- * (README section 10.5) — this service only ever reaches {@code PENDING_PAYMENT} or {@code CANCELLED}.
+ * (README section 10.5) — this service only ever reaches {@code PENDING_PAYMENT}, {@code CANCELLED}
+ * or {@code EXPIRED}.
  */
 public class BookingService {
 
@@ -67,7 +68,7 @@ public class BookingService {
         Slot slot = slotRepository
                 .findById(slotId)
                 .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no slot " + slotId));
-        Appointment appointment = Appointment.hold(idGenerator.newId(), slotId, holdId, patientId, bookedBy, mode, now);
+        Appointment appointment = Appointment.hold(idGenerator.newId(), slotId, holdId, patientId, bookedBy, mode, region, now);
         appointmentRepository.save(appointment);
         eventPublisher.publish(EventEnvelope.<AppointmentBookedV1>builder()
                 .eventId(idGenerator.newId())
@@ -94,6 +95,9 @@ public class BookingService {
             throw new InvalidStateTransitionException(
                     SchedulingErrorCodes.ALREADY_CANCELLED, "appointment " + appointmentId + " is already cancelled");
         }
+        if (appointment.isExpired()) {
+            throw new InvalidStateTransitionException(SchedulingErrorCodes.HOLD_EXPIRED, "appointment " + appointmentId + "'s hold already expired");
+        }
         Instant now = clockProvider.now();
         slotRepository.release(appointment.slotId(), appointment.holdId());
         Appointment cancelled = appointment.cancel(reason, now);
@@ -109,5 +113,24 @@ public class BookingService {
                 .payload(new AppointmentCancelledV1(appointmentId, requestingUserId, reason, now))
                 .build());
         return cancelled;
+    }
+
+    /**
+     * Called by {@code HoldExpiryJob} once a hold has timed out (README section 11.9's
+     * {@code expireHold(AppointmentId)}). No-op if the appointment is no longer
+     * {@code PENDING_PAYMENT} — it was already cancelled, or already expired by an earlier run.
+     * Releases the slot regardless of the appointment's state: a stale/foreign {@code holdId} is
+     * already a no-op on {@link SlotRepository#release}, so this stays safe even if the slot was
+     * re-held by someone else in the meantime.
+     */
+    @Transactional
+    public void expireHold(UUID appointmentId) {
+        appointmentRepository.findById(appointmentId).ifPresent(appointment -> {
+            if (!appointment.isPendingPayment()) {
+                return;
+            }
+            slotRepository.release(appointment.slotId(), appointment.holdId());
+            appointmentRepository.save(appointment.expire(clockProvider.now()));
+        });
     }
 }

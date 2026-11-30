@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.medimitra.common.core.Region;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,7 @@ class AppointmentTest {
         UUID bookedBy = UUID.randomUUID();
         Instant now = Instant.parse("2026-01-05T09:00:00Z");
 
-        Appointment appointment = Appointment.hold(id, slotId, holdId, patientId, bookedBy, "VIDEO", now);
+        Appointment appointment = Appointment.hold(id, slotId, holdId, patientId, bookedBy, "VIDEO", Region.IN, now);
 
         assertEquals(AppointmentStatus.PENDING_PAYMENT, appointment.status());
         assertNull(appointment.cancelledReason());
@@ -34,7 +35,7 @@ class AppointmentTest {
         Instant createdAt = Instant.parse("2026-01-05T09:00:00Z");
         Instant cancelledAt = Instant.parse("2026-01-05T09:05:00Z");
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", createdAt);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, createdAt);
 
         Appointment cancelled = appointment.cancel("patient request", cancelledAt);
 
@@ -44,5 +45,23 @@ class AppointmentTest {
         assertEquals(cancelledAt, cancelled.updatedAt());
         assertEquals(appointment.holdId(), cancelled.holdId());
         assertTrue(cancelled.isCancelled());
+    }
+
+    @Test
+    void expireMovesToExpiredAndKeepsTheOriginalHoldAndCreatedAt() {
+        Instant createdAt = Instant.parse("2026-01-05T09:00:00Z");
+        Instant expiredAt = Instant.parse("2026-01-05T09:10:00Z");
+        Appointment appointment = Appointment.hold(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, createdAt);
+
+        Appointment expired = appointment.expire(expiredAt);
+
+        assertEquals(AppointmentStatus.EXPIRED, expired.status());
+        assertNull(expired.cancelledReason());
+        assertEquals(createdAt, expired.createdAt());
+        assertEquals(expiredAt, expired.updatedAt());
+        assertEquals(appointment.holdId(), expired.holdId());
+        assertTrue(expired.isExpired());
+        assertFalse(expired.isPendingPayment());
     }
 }

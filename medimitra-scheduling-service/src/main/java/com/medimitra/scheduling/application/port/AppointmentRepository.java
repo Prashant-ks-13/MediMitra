@@ -8,5 +8,8 @@ import java.util.UUID;
 public interface AppointmentRepository {
     Optional<Appointment> findById(UUID id);
 
+    /** Finds the appointment created by a specific hold — used by the hold-expiry job to locate what to expire. */
+    Optional<Appointment> findBySlotIdAndHoldId(UUID slotId, UUID holdId);
+
     void save(Appointment appointment);
 }

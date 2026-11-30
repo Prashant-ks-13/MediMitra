@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 interface SlotJpaRepository extends JpaRepository<SlotJpaEntity, UUID> {
     List<SlotJpaEntity> findByDoctorIdAndStartAtGreaterThanEqualAndEndAtLessThanEqual(UUID doctorId, Instant from, Instant to);
 
+    List<SlotJpaEntity> findByStatusAndHeldUntilLessThan(String status, Instant now);
+
     /**
      * README section 10.4's exact atomic conditional claim, one SQL statement: exactly one
      * concurrent caller gets {@code 1} back, everyone else gets {@code 0} — {@code :now} is bound

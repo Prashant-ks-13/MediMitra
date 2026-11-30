@@ -49,6 +49,11 @@ public class JpaSlotRepository implements SlotRepository {
     }
 
     @Override
+    public List<Slot> findExpiredHolds(Instant now) {
+        return jpaRepository.findByStatusAndHeldUntilLessThan(SlotStatus.HELD.name(), now).stream().map(JpaSlotRepository::toDomain).toList();
+    }
+
+    @Override
     public void saveAll(List<Slot> slots) {
         jpaRepository.saveAll(slots
                 .stream()

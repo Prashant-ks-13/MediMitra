@@ -35,6 +35,7 @@ medimitra:
   scheduling:
     booking:
       hold-ttl-seconds: 600
+      hold-expiry-fixed-delay-ms: 2000
 
 management:
   endpoints:
