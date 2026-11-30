@@ -1,0 +1,60 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: medimitra-payment-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medimitra_payment
+    username: medimitra
+    password: medimitra
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+medimitra:
+  # Placeholder cell config; each deployed cell overrides these for its own Keycloak realm.
+  security:
+    issuer: https://auth.in.medimitra.dev
+    jwks-uri: https://auth.in.medimitra.dev/.well-known/jwks.json
+    audience: medimitra-payment
+    region: IN
+    service-token:
+      token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
+      client-id: payment-service
+      client-secret: changeme
+
+  messaging:
+    relay:
+      fixed-delay-ms: 2000
+
+  payment:
+    # One provider per region for v1 (README section 10.2's "region + method -> provider"); each
+    # deployed cell only ever resolves its own region, so the other two entries are unreachable at
+    # runtime but kept here so local testing can exercise any provider.
+    routing:
+      by-region:
+        IN: RAZORPAY
+        EU: ADYEN
+        US: STRIPE
+    razorpay:
+      base-url: https://api.razorpay.com
+      key-id: changeme
+      key-secret: changeme
+      webhook-secret: changeme
+    stripe:
+      base-url: https://api.stripe.com
+      secret-key: changeme
+      webhook-secret: changeme
+    adyen:
+      base-url: https://checkout-test.adyen.com
+      api-key: changeme
+      merchant-account: changeme
+      hmac-key: changeme
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

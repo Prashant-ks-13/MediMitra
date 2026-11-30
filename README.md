@@ -210,7 +210,7 @@ flowchart TB
         end
         subgraph R3[" "]
             direction LR
-            S9[Scheduling] ~~~ S10[Lab Order] ~~~ S11[Payment + Refund] ~~~ S12[Identity & Access]
+            S9[Scheduling] ~~~ S10[Lab Order] ~~~ S11[Payment + Refund] ~~~ S12[Identity & Access] ~~~ S13[Booking Saga Orchestrator]
         end
         R1 ~~~ R2 ~~~ R3
         DB[("Own stores: PostgreSQL per service, Redis, Elasticsearch, S3/GCS (encrypted)")]
@@ -312,7 +312,7 @@ Tax rates and healthcare exemptions vary by service and change over time, so the
 
 ## 6. Microservices catalogue
 
-The platform has 15 services grouped into five domains. Each owns its database (database-per-service) and publishes domain events to Kafka through the transactional outbox pattern, so a DB commit and its event never diverge. Each service is built and deployed as `medimitra-<name>-service` (naming rules in section 7.5).
+The platform has 16 services grouped into five domains plus one cross-cutting coordinator. Each owns its database (database-per-service) and publishes domain events to Kafka through the transactional outbox pattern, so a DB commit and its event never diverge. Each service is built and deployed as `medimitra-<name>-service` (naming rules in section 7.5).
 
 | # | Service | Responsibility | Data store | Key APIs | Events published |
 | --- | --- | --- | --- | --- | --- |
@@ -331,6 +331,7 @@ The platform has 15 services grouped into five domains. Each owns its database (
 | 13 | AI Insights | Background analysis agent: trends, abnormal flags, specialist suggestions, periodic progress reports and charts | PostgreSQL + vector store (pgvector) | `/insights/{patientId}`, `/reports/{patientId}?period=6m` | `insight.generated`, `alert.raised` |
 | 14 | AI Assistant | Conversational agent for patients, caregivers and doctors; calls platform APIs as tools on the user's behalf | PostgreSQL (conversations) + Redis | `/assistant/chat` (SSE streaming) | `assistant.action_taken` |
 | 15 | Audit | Immutable log of every read, write, share and AI action on health data | Append-only store (e.g. ClickHouse or BigQuery) | `/audit?patientId=` (admin, patient) | none (consumer) |
+| 16 | Booking Saga Orchestrator | Mediator (section 3.3) coordinating the booking-and-payment saga across Scheduling and Payment without either knowing about the other; persisted saga state so a crash mid-saga resumes the last incomplete, idempotent step (section 10.5/10.6) | PostgreSQL (saga state only — no health or payment data) | none (internal only, reacts to events and calls Scheduling/Payment's own APIs) | none (consumer) |
 
 ### Kafka topics and consumers
 
@@ -340,11 +341,12 @@ The platform has 15 services grouped into five domains. Each owns its database (
 | `extraction.confirmed` | Document Intelligence | Medical Records | Write structured observations and prescriptions |
 | `observation.recorded` | Medical Records | AI Insights | Re-run trend analysis for that patient |
 | `lab_result.published` | Lab Order | Medical Records, Notification | Results land in the record; patient and caregivers notified |
-| `appointment.booked` | Scheduling | Notification, AI Insights | Confirmations; build pre-visit summary for the doctor |
+| `appointment.booked` | Scheduling | Notification, AI Insights, Booking Saga Orchestrator | Confirmations; build pre-visit summary for the doctor; start the payment saga |
 | `appointment.checked_in` | Scheduling | Consent & Access | Grant the doctor time-boxed access to the patient record |
 | `consent.granted` / `consent.revoked` | Consent & Access | Gateway cache, AI Assistant | Refresh access decisions |
 | `insight.generated` / `alert.raised` | AI Insights | Notification | Notify patient and caregivers |
-| `payment.succeeded` | Payment | Scheduling, Lab Order | Confirm the held slot |
+| `payment.succeeded` | Payment | Booking Saga Orchestrator | Resume the saga and confirm the booking via Scheduling/Lab Order's own API |
+| `payment.failed` | Payment | Booking Saga Orchestrator | Resume the saga, release the held slot, notify the user |
 | `*.*` (all domain events) | All | Audit | Audit trail |
 
 Every consumer is idempotent (event id dedupe table). Failed messages go to retry topics with backoff, then a dead-letter topic with alerting.
@@ -1976,6 +1978,7 @@ classDiagram
     }
     class BookingSagaOrchestrator {
         <<mediator>>
+        <<external service>>
         -SagaRepository sagas
         +start(AppointmentHeld) void
         +onPaymentSucceeded(PaymentSucceeded) void
@@ -2022,7 +2025,7 @@ classDiagram
     BookingSagaOrchestrator ..> PaymentService
 ```
 
-`BookingSagaOrchestrator` is deployed with the Payment service and talks to Scheduling only through commands and events.
+`BookingSagaOrchestrator` is shown here because it coordinates directly with Payment, but it is **not** part of this service's deployable unit — it is its own service, `medimitra-booking-saga-service` (catalogue row 16, section 6), with its own database holding only saga state (no health or payment data). It talks to Scheduling and Payment exclusively through their own public APIs and Kafka events, never their databases, matching the Mediator pattern's intent (section 3.3): the two services it coordinates stay unaware of each other.
 
 ### 11.12 Notification
 
