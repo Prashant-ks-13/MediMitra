@@ -8,6 +8,7 @@ import com.medimitra.common.messaging.idempotency.ProcessedEventRepository;
 import com.medimitra.common.security.UserDirectoryClient;
 import com.medimitra.patientprofile.application.FamilyLinkService;
 import com.medimitra.patientprofile.application.PatientCreationService;
+import com.medimitra.patientprofile.application.PatientOwnerLookupService;
 import com.medimitra.patientprofile.application.PatientProfileService;
 import com.medimitra.patientprofile.application.SafetyInfoService;
 import com.medimitra.patientprofile.application.port.ConsentPort;
@@ -88,5 +89,10 @@ public class PatientProfileConfiguration {
     public SafetyInfoService safetyInfoService(
             SafetyInfoRepository repository, PatientRepository patientRepository, ClockProvider clockProvider) {
         return new SafetyInfoService(repository, patientRepository, clockProvider);
+    }
+
+    @Bean
+    public PatientOwnerLookupService patientOwnerLookupService(PatientRepository repository) {
+        return new PatientOwnerLookupService(repository);
     }
 }
