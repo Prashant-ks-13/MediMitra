@@ -23,12 +23,12 @@ spring:
           predicates:
             - Path=/api/v1/users/**
 
-        # Doctor slots (Scheduling) must be matched before the general /doctors/** listing
-        # (Provider Directory) below — Spring Cloud Gateway matches routes top-to-bottom.
-        - id: scheduling-doctor-slots
+        # Doctor schedule management (Scheduling) must be matched before the general /doctors/**
+        # listing (Provider Directory) below — Spring Cloud Gateway matches routes top-to-bottom.
+        - id: scheduling-doctor-schedule
           uri: ${medimitra.gateway.backends.scheduling}
           predicates:
-            - Path=/api/v1/doctors/*/slots
+            - Path=/api/v1/doctors/*/slots,/api/v1/doctors/*/slots/publish,/api/v1/doctors/*/availability-template
 
         # Provider Directory: doctor/lab catalogue and search
         - id: provider-directory
