@@ -11,5 +11,7 @@ public interface ObservationRepository {
 
     List<Observation> findByPatientId(UUID patientId);
 
+    List<Observation> findByPatientIdAndTestCode(UUID patientId, String testCode);
+
     void save(Observation observation);
 }

@@ -35,6 +35,11 @@ public class JpaObservationRepository implements ObservationRepository {
     }
 
     @Override
+    public List<Observation> findByPatientIdAndTestCode(UUID patientId, String testCode) {
+        return jpaRepository.findByPatientIdAndTestCode(patientId, testCode).stream().map(JpaObservationRepository::toDomain).toList();
+    }
+
+    @Override
     public void save(Observation observation) {
         jpaRepository.save(new ObservationJpaEntity(
                 observation.id(), observation.patientId(), observation.region().name(), observation.testCode(), observation.testName(),

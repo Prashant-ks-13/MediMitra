@@ -6,6 +6,7 @@ import com.medimitra.common.core.IdGenerator;
 import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.medicalrecords.application.EncounterService;
 import com.medimitra.medicalrecords.application.ObservationService;
+import com.medimitra.medicalrecords.application.TimelineQueryService;
 import com.medimitra.medicalrecords.application.port.EncounterRepository;
 import com.medimitra.medicalrecords.application.port.ObservationRepository;
 import com.medimitra.medicalrecords.application.port.RecordVersionRepository;
@@ -31,5 +32,10 @@ public class MedicalRecordsConfiguration {
             IdGenerator idGenerator,
             ObjectMapper objectMapper) {
         return new ObservationService(repository, versionRepository, eventPublisher, clockProvider, idGenerator, objectMapper);
+    }
+
+    @Bean
+    public TimelineQueryService timelineQueryService(EncounterRepository encounterRepository, ObservationRepository observationRepository) {
+        return new TimelineQueryService(encounterRepository, observationRepository);
     }
 }
