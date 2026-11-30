@@ -198,6 +198,26 @@ class ConsentServiceTest {
     }
 
     @Test
+    void autoGrantSavesAndPublishesWithoutAnOwnershipCheck() {
+        UUID patientId = UUID.randomUUID();
+        UUID granteeId = UUID.randomUUID();
+        PatientOwnershipClient patientOwnershipClient = mock(PatientOwnershipClient.class);
+        ConsentRepository repository = mock(ConsentRepository.class);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        ConsentService service = service(repository, patientOwnershipClient, mock(ConsentPolicy.class), eventPublisher);
+
+        Consent consent = service.autoGrant(
+                patientId, Region.IN, granteeId, GranteeType.CAREGIVER, Set.of(DataScope.RECORDS), Set.of(ConsentAction.READ),
+                "family caregiving", null);
+
+        assertEquals(ConsentStatus.ACTIVE, consent.status());
+        assertEquals(patientId, consent.patientId());
+        verify(repository).save(consent);
+        verify(eventPublisher).publish(any(EventEnvelope.class));
+        verify(patientOwnershipClient, never()).findOwnerUserId(any());
+    }
+
+    @Test
     void rejectsRevokeOfAnUnknownConsent() {
         ConsentRepository repository = mock(ConsentRepository.class);
         when(repository.findById(any())).thenReturn(Optional.empty());

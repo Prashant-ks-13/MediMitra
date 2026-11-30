@@ -32,6 +32,15 @@ medimitra:
     relay:
       fixed-delay-ms: 2000
 
+  consent-access:
+    topics:
+      family-link-accepted: medimitra.in.family-link.accepted.v1
+      family-link-accepted-group: medimitra-consent-access-family-link-accepted
+      appointment-checked-in: medimitra.in.appointment.checked_in.v1
+      appointment-checked-in-group: medimitra-consent-access-appointment-checked-in
+    visit:
+      window-hours: 24
+
 management:
   endpoints:
     web:

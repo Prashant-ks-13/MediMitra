@@ -8,3 +8,11 @@ spring:
     hibernate:
       ddl-auto: update
     database-platform: org.hibernate.dialect.H2Dialect
+
+medimitra:
+  consent-access:
+    topics:
+      family-link-accepted: medimitra.test.family-link.accepted.v1
+      family-link-accepted-group: medimitra-consent-access-family-link-accepted-test
+      appointment-checked-in: medimitra.test.appointment.checked_in.v1
+      appointment-checked-in-group: medimitra-consent-access-appointment-checked-in-test
