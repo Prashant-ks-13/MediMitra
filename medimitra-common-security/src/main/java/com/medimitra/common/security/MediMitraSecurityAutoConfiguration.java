@@ -99,4 +99,12 @@ public class MediMitraSecurityAutoConfiguration {
     public ConsentEnforcementAspect consentEnforcementAspect(ConsentClient consentClient) {
         return new ConsentEnforcementAspect(consentClient);
     }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public UserDirectoryClient userDirectoryClient(
+            RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, MediMitraSecurityProperties properties) {
+        MediMitraSecurityProperties.UserDirectory config = properties.getUserDirectory();
+        return new RestUserDirectoryClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
+    }
 }

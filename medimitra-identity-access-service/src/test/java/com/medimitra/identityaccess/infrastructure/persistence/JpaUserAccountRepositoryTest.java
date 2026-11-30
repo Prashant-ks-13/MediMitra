@@ -3,6 +3,7 @@ package com.medimitra.identityaccess.infrastructure.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import com.medimitra.common.contracts.event.UserRole;
 import com.medimitra.common.core.Region;
@@ -57,5 +58,18 @@ class JpaUserAccountRepositoryTest {
         assertEquals(account.email(), found.email());
         assertEquals(account.role(), found.role());
         assertEquals(account.region(), found.region());
+    }
+
+    @Test
+    void findByEmailRoundTripsTheDomainRecordAndIsEmptyForAnUnknownEmail() {
+        JpaUserAccountRepository repository = new JpaUserAccountRepository(jpaRepository);
+        UserAccount account = new UserAccount(UUID.randomUUID(), "e@f.com", UserRole.CAREGIVER, Region.US, Instant.now());
+        repository.save(account);
+
+        UserAccount found = repository.findByEmail("e@f.com").orElseGet(() -> fail("expected e@f.com to be found"));
+
+        assertEquals(account.id(), found.id());
+        assertEquals(account.role(), found.role());
+        assertTrue(repository.findByEmail("unknown@f.com").isEmpty());
     }
 }

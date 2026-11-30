@@ -35,6 +35,11 @@ public class JpaUserAccountRepository implements UserAccountRepository {
     }
 
     @Override
+    public Optional<UserAccount> findByEmail(String email) {
+        return jpaRepository.findByEmail(email).map(JpaUserAccountRepository::toDomain);
+    }
+
+    @Override
     public Optional<UserAccount> findById(UUID id) {
         return jpaRepository.findById(id).map(JpaUserAccountRepository::toDomain);
     }
