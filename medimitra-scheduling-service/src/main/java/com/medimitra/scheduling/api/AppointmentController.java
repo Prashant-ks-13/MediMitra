@@ -1,0 +1,48 @@
+package com.medimitra.scheduling.api;
+
+import com.medimitra.common.security.AuthenticatedPrincipal;
+import com.medimitra.common.web.idempotency.Idempotent;
+import com.medimitra.scheduling.application.BookingService;
+import com.medimitra.scheduling.domain.Appointment;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** {@code /api/v1/appointments} — authorization for {@code book} is entirely {@code @RequiresConsent} on {@link BookingService}, not checked here. */
+@RestController
+@RequestMapping("/api/v1/appointments")
+public class AppointmentController {
+
+    private final BookingService service;
+
+    public AppointmentController(BookingService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    @Idempotent
+    @ResponseStatus(HttpStatus.CREATED)
+    public AppointmentResponse book(@Valid @RequestBody BookAppointmentRequest request) {
+        Appointment appointment =
+                service.hold(request.patientId(), currentPrincipal().subject().value(), request.slotId(), currentPrincipal().region(), request.mode());
+        return AppointmentResponse.from(appointment);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public AppointmentResponse cancel(@PathVariable UUID id, @RequestBody(required = false) CancelAppointmentRequest request) {
+        String reason = request == null ? null : request.reason();
+        Appointment cancelled = service.cancel(id, currentPrincipal().subject().value(), currentPrincipal().region(), reason);
+        return AppointmentResponse.from(cancelled);
+    }
+
+    private static AuthenticatedPrincipal currentPrincipal() {
+        return (AuthenticatedPrincipal) SecurityContextHolder.getContext().getAuthentication();
+    }
+}

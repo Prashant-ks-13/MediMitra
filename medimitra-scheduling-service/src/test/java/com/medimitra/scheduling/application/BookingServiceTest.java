@@ -1,0 +1,142 @@
+package com.medimitra.scheduling.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.medimitra.common.core.RandomIdGenerator;
+import com.medimitra.common.core.Region;
+import com.medimitra.common.core.SystemClockProvider;
+import com.medimitra.common.core.exception.ConsentRequiredException;
+import com.medimitra.common.core.exception.InvalidStateTransitionException;
+import com.medimitra.common.core.exception.ResourceNotFoundException;
+import com.medimitra.common.core.exception.SlotUnavailableException;
+import com.medimitra.common.messaging.EventEnvelope;
+import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.scheduling.application.port.AppointmentRepository;
+import com.medimitra.scheduling.application.port.SlotRepository;
+import com.medimitra.scheduling.domain.Appointment;
+import com.medimitra.scheduling.domain.Slot;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Plain unit test of the business logic only — {@code @RequiresConsent} is Spring AOP and never
+ * fires on a directly-{@code new}-ed instance; see {@code BookingServiceConsentEnforcementTest}
+ * for proof the annotation is actually wired and enforced.
+ */
+class BookingServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-01-05T09:00:00Z");
+
+    private final SystemClockProvider clockProvider = new SystemClockProvider(Clock.fixed(NOW, ZoneOffset.UTC));
+
+    private BookingService service(SlotRepository slotRepository, AppointmentRepository appointmentRepository, EventPublisher eventPublisher) {
+        return new BookingService(
+                slotRepository, appointmentRepository, eventPublisher, clockProvider, new RandomIdGenerator(), Duration.ofMinutes(10));
+    }
+
+    @Test
+    void holdClaimsTheSlotAndSavesAPendingPaymentAppointment() {
+        UUID doctorId = UUID.randomUUID();
+        UUID slotId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        Slot slot = Slot.open(slotId, doctorId, NOW, NOW.plusSeconds(1800));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        when(slotRepository.tryHold(eq(slotId), any(), any(), eq(NOW))).thenReturn(true);
+        when(slotRepository.findById(slotId)).thenReturn(Optional.of(slot));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        BookingService service = service(slotRepository, appointmentRepository, eventPublisher);
+
+        Appointment appointment = service.hold(patientId, patientId, slotId, Region.IN, "VIDEO");
+
+        assertEquals(patientId, appointment.patientId());
+        assertEquals(slotId, appointment.slotId());
+        verify(appointmentRepository).save(appointment);
+        verify(eventPublisher).publish(any(EventEnvelope.class));
+    }
+
+    @Test
+    void holdRejectsWhenTheSlotCannotBeClaimed() {
+        UUID slotId = UUID.randomUUID();
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        when(slotRepository.tryHold(eq(slotId), any(), any(), any())).thenReturn(false);
+        BookingService service = service(slotRepository, mock(AppointmentRepository.class), mock(EventPublisher.class));
+
+        assertThrows(
+                SlotUnavailableException.class,
+                () -> service.hold(UUID.randomUUID(), UUID.randomUUID(), slotId, Region.IN, "VIDEO"));
+    }
+
+    @Test
+    void cancelReleasesTheSlotAndMarksTheAppointmentCancelled() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID bookedBy = UUID.randomUUID();
+        Appointment appointment =
+                Appointment.hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        BookingService service = service(slotRepository, appointmentRepository, eventPublisher);
+
+        Appointment cancelled = service.cancel(appointmentId, bookedBy, Region.IN, "changed my mind");
+
+        assertEquals(com.medimitra.scheduling.domain.AppointmentStatus.CANCELLED, cancelled.status());
+        verify(slotRepository).release(appointment.slotId(), appointment.holdId());
+        verify(appointmentRepository).save(cancelled);
+        verify(eventPublisher).publish(any(EventEnvelope.class));
+    }
+
+    @Test
+    void cancelRejectsWhenTheCallerDidNotBookTheAppointment() {
+        UUID appointmentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        assertThrows(
+                ConsentRequiredException.class,
+                () -> service.cancel(appointmentId, UUID.randomUUID(), Region.IN, "not mine"));
+    }
+
+    @Test
+    void cancelRejectsWhenTheAppointmentIsAlreadyCancelled() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID bookedBy = UUID.randomUUID();
+        Appointment cancelled = Appointment
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", NOW.minusSeconds(120))
+                .cancel("already gone", NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(cancelled));
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        assertThrows(
+                InvalidStateTransitionException.class,
+                () -> service.cancel(appointmentId, bookedBy, Region.IN, "again"));
+    }
+
+    @Test
+    void cancelRejectsWhenNoSuchAppointmentExists() {
+        UUID appointmentId = UUID.randomUUID();
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.empty());
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> service.cancel(appointmentId, UUID.randomUUID(), Region.IN, null));
+    }
+}

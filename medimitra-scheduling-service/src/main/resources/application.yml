@@ -24,10 +24,17 @@ medimitra:
       token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
       client-id: scheduling-service
       client-secret: changeme
+    consent:
+      base-url: http://localhost:8083
+      audience: medimitra-consent-access
 
   messaging:
     relay:
       fixed-delay-ms: 2000
+
+  scheduling:
+    booking:
+      hold-ttl-seconds: 600
 
 management:
   endpoints:
