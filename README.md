@@ -317,8 +317,8 @@ The platform has 15 services grouped into five domains. Each owns its database (
 | # | Service | Responsibility | Data store | Key APIs | Events published |
 | --- | --- | --- | --- | --- | --- |
 | 1 | API Gateway | Single entry point; JWT validation, routing, rate limiting, request tracing | Redis (rate limits) | Routes `/api/**` | none |
-| 2 | Identity & Access | Sign-up, login, OTP, MFA, roles (PATIENT, CAREGIVER, DOCTOR, LAB_STAFF, ADMIN), token issue | Keycloak + PostgreSQL | `/auth/login`, `/auth/otp`, `/users/me` | `user.registered` |
-| 3 | Patient Profile | Demographics, emergency contacts, allergies list, family links | PostgreSQL | `/patients/{id}`, `/patients/{id}/family` | `patient.created`, `patient.updated` |
+| 2 | Identity & Access | Sign-up, login, OTP, MFA, roles (PATIENT, CAREGIVER, DOCTOR, LAB_STAFF, ADMIN), token issue | Keycloak + PostgreSQL | `/auth/login`, `/auth/otp`, `/users/me`, `/users/by-email` | `user.registered` |
+| 3 | Patient Profile | Demographics, emergency contacts, allergies list, family links | PostgreSQL | `/patients/{id}`, `/patients/{id}/family` | `patient.created`, `patient.updated`, `family-link.accepted` |
 | 4 | Consent & Access | Who can see or act on whose data, for what purpose and how long; policy decision point for other services | PostgreSQL | `/consents`, `/consents/{id}/revoke`, `/access/check` | `consent.granted`, `consent.revoked` |
 | 5 | Medical Records | Encounters (visits), doctor notes, prescriptions, diagnoses, lab observations; FHIR-aligned model | PostgreSQL (+ JSONB) | `/records/{patientId}/encounters`, `/observations`, `/prescriptions`, `/timeline` | `record.created`, `observation.recorded` |
 | 6 | Document | Upload, virus scan, encryption, storage, presigned download URLs | Object storage (S3/GCS) + PostgreSQL metadata | `/documents` (multipart), `/documents/{id}/url` | `document.uploaded` |
