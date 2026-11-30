@@ -90,8 +90,10 @@ public class MediMitraSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ConsentClient consentClient(RestClient.Builder restClientBuilder, MediMitraSecurityProperties properties) {
-        return new RestConsentClient(restClientBuilder, properties.getConsent().getBaseUrl());
+    public ConsentClient consentClient(
+            RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, MediMitraSecurityProperties properties) {
+        MediMitraSecurityProperties.Consent config = properties.getConsent();
+        return new RestConsentClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
     }
 
     @Bean
