@@ -1,0 +1,16 @@
+package com.medimitra.payment;
+
+import com.medimitra.common.core.error.ErrorCode;
+
+/** Stable codes raised by this service, under the {@code PAY} service segment. */
+public final class PaymentErrorCodes {
+
+    private PaymentErrorCodes() {
+    }
+
+    public static final ErrorCode PAYMENT_NOT_FOUND = new ErrorCode("MM-PAY-404-PAYMENT_NOT_FOUND");
+    /** README section 10.1/10.4: one live payment per booking, backstopped by a DB unique index. */
+    public static final ErrorCode LIVE_PAYMENT_ALREADY_EXISTS = new ErrorCode("MM-PAY-409-LIVE_PAYMENT_ALREADY_EXISTS");
+    public static final ErrorCode PROVIDER_CALL_FAILED = new ErrorCode("MM-PAY-502-PROVIDER_CALL_FAILED");
+    public static final ErrorCode PROVIDER_UNAVAILABLE = new ErrorCode("MM-PAY-503-PROVIDER_UNAVAILABLE");
+}

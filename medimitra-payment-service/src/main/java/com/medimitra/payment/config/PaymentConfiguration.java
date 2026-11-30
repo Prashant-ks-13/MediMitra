@@ -1,0 +1,69 @@
+package com.medimitra.payment.config;
+
+import com.medimitra.common.core.ClockProvider;
+import com.medimitra.common.core.IdGenerator;
+import com.medimitra.common.core.Region;
+import com.medimitra.payment.application.PaymentProcessorFactory;
+import com.medimitra.payment.application.PaymentRoutingConfig;
+import com.medimitra.payment.application.PaymentService;
+import com.medimitra.payment.application.port.PaymentProcessor;
+import com.medimitra.payment.application.port.PaymentRepository;
+import com.medimitra.payment.domain.ProviderType;
+import com.medimitra.payment.infrastructure.provider.adyen.AdyenAdapter;
+import com.medimitra.payment.infrastructure.provider.razorpay.RazorpayAdapter;
+import com.medimitra.payment.infrastructure.provider.stripe.StripeAdapter;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
+
+/** {@code PaymentRepository} itself is not wired here — its JPA adapter is {@code @Repository}-annotated and self-registering (see its Javadoc). */
+@Configuration
+@EnableConfigurationProperties({PaymentRoutingProperties.class, RazorpayProperties.class, StripeProperties.class, AdyenProperties.class})
+public class PaymentConfiguration {
+
+    @Bean
+    public RazorpayAdapter razorpayAdapter(RestClient.Builder restClientBuilder, RazorpayProperties properties) {
+        return new RazorpayAdapter(
+                restClientBuilder, properties.getBaseUrl(), properties.getKeyId(), properties.getKeySecret(),
+                properties.getWebhookSecret());
+    }
+
+    @Bean
+    public StripeAdapter stripeAdapter(RestClient.Builder restClientBuilder, StripeProperties properties) {
+        return new StripeAdapter(restClientBuilder, properties.getBaseUrl(), properties.getSecretKey(), properties.getWebhookSecret());
+    }
+
+    @Bean
+    public AdyenAdapter adyenAdapter(RestClient.Builder restClientBuilder, AdyenProperties properties) {
+        return new AdyenAdapter(
+                restClientBuilder, properties.getBaseUrl(), properties.getApiKey(), properties.getMerchantAccount(),
+                properties.getHmacKey());
+    }
+
+    @Bean
+    public PaymentRoutingConfig paymentRoutingConfig(PaymentRoutingProperties properties) {
+        Map<Region, ProviderType> byRegion = properties
+                .getByRegion()
+                .entrySet()
+                .stream()
+                .collect(Collectors.toMap(e -> Region.valueOf(e.getKey()), e -> ProviderType.valueOf(e.getValue())));
+        return new PaymentRoutingConfig(byRegion);
+    }
+
+    @Bean
+    public PaymentProcessorFactory paymentProcessorFactory(
+            RazorpayAdapter razorpayAdapter, StripeAdapter stripeAdapter, AdyenAdapter adyenAdapter, PaymentRoutingConfig routing) {
+        List<PaymentProcessor> processors = List.of(razorpayAdapter, stripeAdapter, adyenAdapter);
+        return new PaymentProcessorFactory(processors, routing);
+    }
+
+    @Bean
+    public PaymentService paymentService(
+            PaymentRepository repository, PaymentProcessorFactory factory, ClockProvider clockProvider, IdGenerator idGenerator) {
+        return new PaymentService(repository, factory, clockProvider, idGenerator);
+    }
+}
