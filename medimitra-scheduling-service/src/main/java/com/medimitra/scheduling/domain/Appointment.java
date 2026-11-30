@@ -1,5 +1,6 @@
 package com.medimitra.scheduling.domain;
 
+import com.medimitra.common.core.Region;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -9,7 +10,10 @@ import java.util.UUID;
  * release the exact same hold it created — never a different one that may have since replaced it
  * after expiry. {@code bookedBy} may differ from {@code patientId} (a caregiver booking on a
  * patient's behalf, gated by {@code BOOK_ON_BEHALF} consent at the service layer) but only
- * {@code bookedBy} may cancel what they booked (README section 11.9). Pure domain object — no
+ * {@code bookedBy} may cancel what they booked (README section 11.9). {@code region} is captured
+ * once at creation from the booking request's own token, the same pattern used for Medical
+ * Records' {@code Encounter}'s region — needed later when the hold-expiry job cancels this
+ * appointment itself, with no inbound request to read a region from. Pure domain object — no
  * Spring, JPA or Kafka imports, enforced by {@code LayeredArchitectureTest}.
  */
 public record Appointment(
@@ -19,6 +23,7 @@ public record Appointment(
         UUID patientId,
         UUID bookedBy,
         String mode,
+        Region region,
         AppointmentStatus status,
         String cancelledReason,
         Instant createdAt,
@@ -31,20 +36,34 @@ public record Appointment(
         Objects.requireNonNull(patientId, "patientId");
         Objects.requireNonNull(bookedBy, "bookedBy");
         Objects.requireNonNull(mode, "mode");
+        Objects.requireNonNull(region, "region");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(createdAt, "createdAt");
         Objects.requireNonNull(updatedAt, "updatedAt");
     }
 
-    public static Appointment hold(UUID id, UUID slotId, UUID holdId, UUID patientId, UUID bookedBy, String mode, Instant now) {
-        return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, AppointmentStatus.PENDING_PAYMENT, null, now, now);
+    public static Appointment hold(UUID id, UUID slotId, UUID holdId, UUID patientId, UUID bookedBy, String mode, Region region, Instant now) {
+        return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, region, AppointmentStatus.PENDING_PAYMENT, null, now, now);
     }
 
     public Appointment cancel(String reason, Instant now) {
-        return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, AppointmentStatus.CANCELLED, reason, createdAt, now);
+        return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, region, AppointmentStatus.CANCELLED, reason, createdAt, now);
+    }
+
+    /** README section 12.2's {@code PENDING_PAYMENT --> EXPIRED} — the hold timed out, nobody cancelled it. */
+    public Appointment expire(Instant now) {
+        return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, region, AppointmentStatus.EXPIRED, null, createdAt, now);
     }
 
     public boolean isCancelled() {
         return status == AppointmentStatus.CANCELLED;
+    }
+
+    public boolean isExpired() {
+        return status == AppointmentStatus.EXPIRED;
+    }
+
+    public boolean isPendingPayment() {
+        return status == AppointmentStatus.PENDING_PAYMENT;
     }
 }

@@ -5,6 +5,7 @@ import com.medimitra.common.core.IdGenerator;
 import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.scheduling.application.AvailabilityService;
 import com.medimitra.scheduling.application.BookingService;
+import com.medimitra.scheduling.application.HoldExpiryJob;
 import com.medimitra.scheduling.application.port.AppointmentRepository;
 import com.medimitra.scheduling.application.port.AvailabilityTemplateRepository;
 import com.medimitra.scheduling.application.port.SlotRepository;
@@ -47,5 +48,12 @@ public class SchedulingConfiguration {
         return new BookingService(
                 slotRepository, appointmentRepository, eventPublisher, clockProvider, idGenerator,
                 Duration.ofSeconds(bookingProperties.getHoldTtlSeconds()));
+    }
+
+    @Bean
+    public HoldExpiryJob holdExpiryJob(
+            SlotRepository slotRepository, AppointmentRepository appointmentRepository, BookingService bookingService,
+            ClockProvider clockProvider) {
+        return new HoldExpiryJob(slotRepository, appointmentRepository, bookingService, clockProvider);
     }
 }

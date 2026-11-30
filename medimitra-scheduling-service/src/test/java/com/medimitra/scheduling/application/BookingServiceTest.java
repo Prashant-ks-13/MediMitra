@@ -82,8 +82,8 @@ class BookingServiceTest {
     void cancelReleasesTheSlotAndMarksTheAppointmentCancelled() {
         UUID appointmentId = UUID.randomUUID();
         UUID bookedBy = UUID.randomUUID();
-        Appointment appointment =
-                Appointment.hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", NOW.minusSeconds(60));
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", Region.IN, NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
         SlotRepository slotRepository = mock(SlotRepository.class);
@@ -102,7 +102,8 @@ class BookingServiceTest {
     void cancelRejectsWhenTheCallerDidNotBookTheAppointment() {
         UUID appointmentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", NOW.minusSeconds(60));
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
         BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
@@ -117,7 +118,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID bookedBy = UUID.randomUUID();
         Appointment cancelled = Appointment
-                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", NOW.minusSeconds(120))
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", Region.IN, NOW.minusSeconds(120))
                 .cancel("already gone", NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(cancelled));
@@ -138,5 +139,70 @@ class BookingServiceTest {
         assertThrows(
                 ResourceNotFoundException.class,
                 () -> service.cancel(appointmentId, UUID.randomUUID(), Region.IN, null));
+    }
+
+    @Test
+    void cancelRejectsWhenTheHoldAlreadyExpired() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID bookedBy = UUID.randomUUID();
+        Appointment expired = Appointment
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", Region.IN, NOW.minusSeconds(120))
+                .expire(NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(expired));
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        assertThrows(
+                InvalidStateTransitionException.class,
+                () -> service.cancel(appointmentId, bookedBy, Region.IN, "too late"));
+    }
+
+    @Test
+    void expireHoldReleasesTheSlotAndMarksTheAppointmentExpired() {
+        UUID appointmentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        BookingService service = service(slotRepository, appointmentRepository, mock(EventPublisher.class));
+
+        service.expireHold(appointmentId);
+
+        verify(slotRepository).release(appointment.slotId(), appointment.holdId());
+        verify(appointmentRepository)
+                .save(org.mockito.ArgumentMatchers.argThat(saved -> saved.isExpired() && saved.id().equals(appointmentId)));
+    }
+
+    @Test
+    void expireHoldIsANoOpWhenTheAppointmentIsNoLongerPendingPayment() {
+        UUID appointmentId = UUID.randomUUID();
+        Appointment cancelled = Appointment
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                        NOW.minusSeconds(120))
+                .cancel("patient request", NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(cancelled));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        BookingService service = service(slotRepository, appointmentRepository, mock(EventPublisher.class));
+
+        service.expireHold(appointmentId);
+
+        verify(slotRepository, org.mockito.Mockito.never()).release(any(), any());
+        verify(appointmentRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void expireHoldIsANoOpWhenNoSuchAppointmentExists() {
+        UUID appointmentId = UUID.randomUUID();
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.empty());
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        BookingService service = service(slotRepository, appointmentRepository, mock(EventPublisher.class));
+
+        service.expireHold(appointmentId);
+
+        verify(slotRepository, org.mockito.Mockito.never()).release(any(), any());
     }
 }

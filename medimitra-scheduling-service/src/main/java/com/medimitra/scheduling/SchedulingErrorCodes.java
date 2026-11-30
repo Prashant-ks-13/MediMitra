@@ -17,4 +17,6 @@ public final class SchedulingErrorCodes {
     /** Thrown when a caller who is not who booked the appointment tries to cancel it. */
     public static final ErrorCode NOT_THE_BOOKER = new ErrorCode("MM-SCH-403-NOT_THE_BOOKER");
     public static final ErrorCode ALREADY_CANCELLED = new ErrorCode("MM-SCH-409-ALREADY_CANCELLED");
+    /** Thrown when a caller tries to cancel an appointment whose hold already timed out (README section 12.2's {@code EXPIRED}). */
+    public static final ErrorCode HOLD_EXPIRED = new ErrorCode("MM-SCH-409-HOLD_EXPIRED");
 }

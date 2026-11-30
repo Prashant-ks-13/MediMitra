@@ -23,4 +23,7 @@ public interface SlotRepository {
 
     /** Releases the slot back to {@code OPEN} only if {@code holdId} still matches the current hold — a stale/foreign hold can't release someone else's. */
     void release(UUID slotId, UUID holdId);
+
+    /** Slots still {@code HELD} whose {@code heldUntil} has passed — what the hold-expiry job works through. */
+    List<Slot> findExpiredHolds(Instant now);
 }

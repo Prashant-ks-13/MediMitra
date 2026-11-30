@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.medimitra.common.core.Region;
 import com.medimitra.scheduling.domain.Appointment;
 import java.time.Instant;
 import java.util.Optional;
@@ -32,7 +33,7 @@ class JpaAppointmentRepositoryTest {
     void savePersistsEveryFieldAndFindByIdReturnsIt() {
         JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO",
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
                 Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(appointment);
 
@@ -46,7 +47,7 @@ class JpaAppointmentRepositoryTest {
     void saveOverwritesAnExistingAppointmentOnCancel() {
         JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO",
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
                 Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(appointment);
 
@@ -63,5 +64,33 @@ class JpaAppointmentRepositoryTest {
         JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
 
         assertFalse(repository.findById(UUID.randomUUID()).isPresent());
+    }
+
+    @Test
+    void findBySlotIdAndHoldIdReturnsTheMatchingAppointment() {
+        JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
+        UUID slotId = UUID.randomUUID();
+        UUID holdId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                UUID.randomUUID(), slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                Instant.parse("2026-01-05T09:00:00Z"));
+        repository.save(appointment);
+
+        Optional<Appointment> found = repository.findBySlotIdAndHoldId(slotId, holdId);
+
+        assertTrue(found.isPresent());
+        assertEquals(appointment, found.get());
+    }
+
+    @Test
+    void findBySlotIdAndHoldIdReturnsEmptyWhenTheHoldIdDoesNotMatch() {
+        JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
+        UUID slotId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                UUID.randomUUID(), slotId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                Instant.parse("2026-01-05T09:00:00Z"));
+        repository.save(appointment);
+
+        assertFalse(repository.findBySlotIdAndHoldId(slotId, UUID.randomUUID()).isPresent());
     }
 }
