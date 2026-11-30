@@ -126,6 +126,32 @@ class RoutingIntegrationTest {
     }
 
     @Test
+    void routesSlotPublishingToSchedulingNotProviderDirectory() throws Exception {
+        webTestClient
+                .post()
+                .uri("/api/v1/doctors/42/slots/publish")
+                .header("Authorization", "Bearer " + validToken())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(String.class)
+                .isEqualTo("scheduling:/api/v1/doctors/42/slots/publish");
+    }
+
+    @Test
+    void routesAvailabilityTemplateToSchedulingNotProviderDirectory() throws Exception {
+        webTestClient
+                .post()
+                .uri("/api/v1/doctors/42/availability-template")
+                .header("Authorization", "Bearer " + validToken())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(String.class)
+                .isEqualTo("scheduling:/api/v1/doctors/42/availability-template");
+    }
+
+    @Test
     void routesGeneralDoctorListingToProviderDirectory() throws Exception {
         webTestClient
                 .get()

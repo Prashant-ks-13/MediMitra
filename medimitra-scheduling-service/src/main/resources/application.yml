@@ -1,0 +1,36 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: medimitra-scheduling-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medimitra_scheduling
+    username: medimitra
+    password: medimitra
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+medimitra:
+  # Placeholder cell config; each deployed cell overrides these for its own Keycloak realm.
+  security:
+    issuer: https://auth.in.medimitra.dev
+    jwks-uri: https://auth.in.medimitra.dev/.well-known/jwks.json
+    audience: medimitra-scheduling
+    region: IN
+    service-token:
+      token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
+      client-id: scheduling-service
+      client-secret: changeme
+
+  messaging:
+    relay:
+      fixed-delay-ms: 2000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
