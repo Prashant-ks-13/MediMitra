@@ -107,4 +107,12 @@ public class MediMitraSecurityAutoConfiguration {
         MediMitraSecurityProperties.UserDirectory config = properties.getUserDirectory();
         return new RestUserDirectoryClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
     }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public PatientOwnershipClient patientOwnershipClient(
+            RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, MediMitraSecurityProperties properties) {
+        MediMitraSecurityProperties.PatientDirectory config = properties.getPatientDirectory();
+        return new RestPatientOwnershipClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
+    }
 }

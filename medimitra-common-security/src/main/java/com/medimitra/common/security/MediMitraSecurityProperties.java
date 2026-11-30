@@ -17,6 +17,7 @@ public class MediMitraSecurityProperties {
     private final ServiceToken serviceToken = new ServiceToken();
     private final Consent consent = new Consent();
     private final UserDirectory userDirectory = new UserDirectory();
+    private final PatientDirectory patientDirectory = new PatientDirectory();
 
     public String getIssuer() {
         return issuer;
@@ -86,6 +87,10 @@ public class MediMitraSecurityProperties {
         return userDirectory;
     }
 
+    public PatientDirectory getPatientDirectory() {
+        return patientDirectory;
+    }
+
     /** Client-credentials settings this service uses to call other services (section 8.5). */
     public static class ServiceToken {
         private String tokenUri;
@@ -132,6 +137,28 @@ public class MediMitraSecurityProperties {
 
     /** Where to reach Identity &amp; Access for {@code /users/by-email}, and the audience to request a service token for. */
     public static class UserDirectory {
+        private String baseUrl;
+        private String audience;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+    }
+
+    /** Where to reach Patient Profile for {@code /patients/{id}/owner}, and the audience to request a service token for. */
+    public static class PatientDirectory {
         private String baseUrl;
         private String audience;
 
