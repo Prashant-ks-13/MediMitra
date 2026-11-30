@@ -9,10 +9,12 @@ import com.medimitra.common.security.UserDirectoryClient;
 import com.medimitra.patientprofile.application.FamilyLinkService;
 import com.medimitra.patientprofile.application.PatientCreationService;
 import com.medimitra.patientprofile.application.PatientProfileService;
+import com.medimitra.patientprofile.application.SafetyInfoService;
 import com.medimitra.patientprofile.application.port.ConsentPort;
 import com.medimitra.patientprofile.application.port.FamilyInvitationSender;
 import com.medimitra.patientprofile.application.port.FamilyLinkRepository;
 import com.medimitra.patientprofile.application.port.PatientRepository;
+import com.medimitra.patientprofile.application.port.SafetyInfoRepository;
 import com.medimitra.patientprofile.infrastructure.consent.NoOpConsentPort;
 import com.medimitra.patientprofile.infrastructure.invitation.LoggingFamilyInvitationSender;
 import com.medimitra.patientprofile.infrastructure.messaging.UserRegisteredConsumer;
@@ -80,5 +82,11 @@ public class PatientProfileConfiguration {
         return new FamilyLinkService(
                 repository, patientRepository, userDirectoryClient, invitationSender, consentPort, eventPublisher, clockProvider,
                 idGenerator, Duration.ofSeconds(familyLinkProperties.getInvitationTtlSeconds()));
+    }
+
+    @Bean
+    public SafetyInfoService safetyInfoService(
+            SafetyInfoRepository repository, PatientRepository patientRepository, ClockProvider clockProvider) {
+        return new SafetyInfoService(repository, patientRepository, clockProvider);
     }
 }
