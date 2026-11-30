@@ -26,6 +26,9 @@ medimitra:
       client-secret: changeme
     consent:
       base-url: http://localhost:8083
+    user-directory:
+      base-url: http://localhost:8081
+      audience: medimitra-identity-access
 
   messaging:
     relay:
@@ -35,6 +38,8 @@ medimitra:
     topics:
       user-registered: medimitra.in.user.registered.v1
       user-registered-group: medimitra-patient-profile-user-registered
+    family-link:
+      invitation-ttl-seconds: 604800
 
 management:
   endpoints:
