@@ -39,9 +39,11 @@ class RoutingIntegrationTest {
     private static final String ISSUER = "https://auth.in.medimitra.dev";
     private static final String AUDIENCE = "medimitra-api-gateway";
 
+    private static DisposableServer identityAccessStub;
     private static DisposableServer patientProfileStub;
     private static DisposableServer schedulingStub;
     private static DisposableServer providerDirectoryStub;
+    private static DisposableServer paymentStub;
     private static DisposableServer jwksStub;
     private static ECKey signingKey;
 
@@ -53,9 +55,13 @@ class RoutingIntegrationTest {
         patientProfileStub = stubServer("patient-profile");
         schedulingStub = stubServer("scheduling");
         providerDirectoryStub = stubServer("provider-directory");
+        paymentStub = stubServer("payment");
+        identityAccessStub = stubServer("identity-access");
+        registry.add("medimitra.gateway.backends.identity-access", () -> "http://localhost:" + identityAccessStub.port());
         registry.add("medimitra.gateway.backends.patient-profile", () -> "http://localhost:" + patientProfileStub.port());
         registry.add("medimitra.gateway.backends.scheduling", () -> "http://localhost:" + schedulingStub.port());
         registry.add("medimitra.gateway.backends.provider-directory", () -> "http://localhost:" + providerDirectoryStub.port());
+        registry.add("medimitra.gateway.backends.payment", () -> "http://localhost:" + paymentStub.port());
 
         signingKey = new ECKeyGenerator(Curve.P_256).keyID("test-kid").generate();
         jwksStub = HttpServer.create()
@@ -73,6 +79,8 @@ class RoutingIntegrationTest {
         patientProfileStub.disposeNow();
         schedulingStub.disposeNow();
         providerDirectoryStub.disposeNow();
+        paymentStub.disposeNow();
+        identityAccessStub.disposeNow();
         jwksStub.disposeNow();
     }
 
@@ -167,5 +175,34 @@ class RoutingIntegrationTest {
     @Test
     void rejectsProtectedRouteWithoutAToken() {
         webTestClient.get().uri("/api/v1/patients/123").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void routesAuthWithoutRequiringAToken() {
+        webTestClient
+                .post()
+                .uri("/api/v1/auth/login")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(String.class)
+                .isEqualTo("identity-access:/api/v1/auth/login");
+    }
+
+    @Test
+    void routesPaymentWebhooksWithoutRequiringAToken() {
+        webTestClient
+                .post()
+                .uri("/api/v1/payments/webhooks/razorpay")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(String.class)
+                .isEqualTo("payment:/api/v1/payments/webhooks/razorpay");
+    }
+
+    @Test
+    void rejectsGeneralPaymentsRouteWithoutAToken() {
+        webTestClient.post().uri("/api/v1/payments").exchange().expectStatus().isUnauthorized();
     }
 }
