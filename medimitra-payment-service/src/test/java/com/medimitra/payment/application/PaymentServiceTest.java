@@ -252,4 +252,56 @@ class PaymentServiceTest {
         verify(repository, never()).save(any());
         verify(eventPublisher, never()).publish(any());
     }
+
+    @Test
+    void reconcileStatusCapturesWhenTheProviderReportsSucceeded() {
+        UUID providerPaymentId = UUID.randomUUID();
+        Payment pending = pendingPayment(providerPaymentId);
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findById(pending.id())).thenReturn(Optional.of(pending));
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        when(processor.fetchStatus(new ProviderPaymentRef(ProviderType.RAZORPAY, providerPaymentId.toString())))
+                .thenReturn(ProviderPaymentStatus.SUCCEEDED);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        PaymentService service = service(repository, processor, eventPublisher);
+
+        service.reconcileStatus(pending.id());
+
+        org.mockito.ArgumentCaptor<Payment> saved = org.mockito.ArgumentCaptor.forClass(Payment.class);
+        verify(repository).save(saved.capture());
+        assertEquals(PaymentStatus.CAPTURED, saved.getValue().status());
+        verify(eventPublisher).publish(any());
+    }
+
+    @Test
+    void reconcileStatusIsANoOpWhenNoSuchPaymentExists() {
+        UUID paymentId = UUID.randomUUID();
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findById(paymentId)).thenReturn(Optional.empty());
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
+
+        service.reconcileStatus(paymentId);
+
+        verify(processor, never()).fetchStatus(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void reconcileStatusIsANoOpWhenThePaymentIsAlreadyTerminal() {
+        UUID providerPaymentId = UUID.randomUUID();
+        Payment failed = pendingPayment(providerPaymentId).fail("declined", NOW.minusSeconds(10));
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findById(failed.id())).thenReturn(Optional.of(failed));
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
+
+        service.reconcileStatus(failed.id());
+
+        verify(processor, never()).fetchStatus(any());
+        verify(repository, never()).save(any());
+    }
 }
