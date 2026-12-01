@@ -87,4 +87,38 @@ class JpaPaymentRepositoryTest {
 
         assertFalse(repository.findById(UUID.randomUUID()).isPresent());
     }
+
+    @Test
+    void findByProviderAndProviderPaymentIdReturnsTheMatchingPayment() {
+        JpaPaymentRepository repository = new JpaPaymentRepository(jpaRepository);
+        Payment pending = Payment
+                .create(
+                        UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"),
+                        ProviderType.RAZORPAY, Region.IN, Instant.parse("2026-01-05T09:00:00Z"))
+                .markPending("order_abc", Instant.parse("2026-01-05T09:00:01Z"));
+        repository.save(pending);
+
+        Optional<Payment> found = repository.findByProviderAndProviderPaymentId(ProviderType.RAZORPAY, "order_abc");
+
+        assertTrue(found.isPresent());
+        assertEquals(pending, found.get());
+    }
+
+    @Test
+    void saveOverwritesAnExistingPaymentOnFailAndKeepsTheFailureReason() {
+        JpaPaymentRepository repository = new JpaPaymentRepository(jpaRepository);
+        Payment pending = Payment
+                .create(
+                        UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"),
+                        ProviderType.RAZORPAY, Region.IN, Instant.parse("2026-01-05T09:00:00Z"))
+                .markPending("order_abc", Instant.parse("2026-01-05T09:00:01Z"));
+        repository.save(pending);
+
+        Payment failed = pending.fail("card_declined", Instant.parse("2026-01-05T09:00:02Z"));
+        repository.save(failed);
+
+        Payment found = repository.findById(pending.id()).orElseThrow();
+        assertEquals(failed, found);
+        assertEquals("card_declined", found.failureReason());
+    }
 }

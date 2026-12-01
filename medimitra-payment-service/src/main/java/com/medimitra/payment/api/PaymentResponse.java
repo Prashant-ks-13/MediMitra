@@ -18,6 +18,7 @@ public record PaymentResponse(
         ProviderType provider,
         String providerPaymentId,
         PaymentStatus status,
+        String failureReason,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -25,6 +26,6 @@ public record PaymentResponse(
         return new PaymentResponse(
                 payment.id(), payment.booking().type(), payment.booking().id(), payment.amount().amountMinor(),
                 payment.amount().currency(), payment.capturedMinor(), payment.refundedMinor(), payment.provider(),
-                payment.providerPaymentId(), payment.status(), payment.createdAt(), payment.updatedAt());
+                payment.providerPaymentId(), payment.status(), payment.failureReason(), payment.createdAt(), payment.updatedAt());
     }
 }

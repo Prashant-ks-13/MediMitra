@@ -86,7 +86,7 @@ class RazorpayAdapterTest extends PaymentProcessorContractTest {
 
     @Test
     void verifyAcceptsACorrectlySignedWebhook() throws Exception {
-        String rawBody = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_test123\",\"status\":\"captured\"}}},\"created_at\":1700000000}";
+        String rawBody = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_test123\",\"status\":\"captured\",\"amount\":50000}}},\"created_at\":1700000000}";
         String signature = hmacHex(rawBody, WEBHOOK_SECRET);
 
         VerifiedWebhookEvent event = adapter.verify(rawBody, Map.of("X-Razorpay-Signature", signature));
@@ -94,6 +94,8 @@ class RazorpayAdapterTest extends PaymentProcessorContractTest {
         assertEquals(ProviderType.RAZORPAY, event.provider());
         assertEquals("pay_test123", event.providerPaymentId());
         assertEquals("payment.captured", event.eventType());
+        assertEquals(com.medimitra.payment.application.port.ProviderPaymentStatus.SUCCEEDED, event.status());
+        assertEquals(50000, event.amountMinor());
     }
 
     @Test

@@ -122,7 +122,7 @@ public class AdyenAdapter implements PaymentProcessor, RefundProcessor, WebhookV
             var notificationItems = (java.util.List<Map<String, Object>>) body.get("notificationItems");
             item = (Map<String, Object>) notificationItems.get(0).get("NotificationRequestItem");
         } catch (Exception e) {
-            throw new TokenTamperedException(PaymentErrorCodes.PROVIDER_CALL_FAILED, "malformed Adyen notification payload");
+            throw new TokenTamperedException(PaymentErrorCodes.WEBHOOK_SIGNATURE_INVALID, "malformed Adyen notification payload");
         }
         Map<String, Object> amount = (Map<String, Object>) item.get("amount");
         Map<String, Object> additionalData = (Map<String, Object>) item.get("additionalData");
@@ -133,11 +133,25 @@ public class AdyenAdapter implements PaymentProcessor, RefundProcessor, WebhookV
                 string(item, "eventCode"), string(item, "success"));
         String providedSignature = additionalData == null ? null : (String) additionalData.get("hmacSignature");
         if (providedSignature == null || !providedSignature.equals(hmacBase64(signingString))) {
-            throw new TokenTamperedException(PaymentErrorCodes.PROVIDER_CALL_FAILED, "Adyen webhook HMAC mismatch");
+            throw new TokenTamperedException(PaymentErrorCodes.WEBHOOK_SIGNATURE_INVALID, "Adyen webhook HMAC mismatch");
         }
         String eventCode = string(item, "eventCode");
         String pspReference = string(item, "pspReference");
-        return new VerifiedWebhookEvent(ProviderType.ADYEN, pspReference, eventCode, pspReference, item);
+        long amountMinor = ((Number) amount.get("value")).longValue();
+        return new VerifiedWebhookEvent(
+                ProviderType.ADYEN, pspReference, eventCode, pspReference, mapNotificationStatus(eventCode, string(item, "success")),
+                amountMinor, item);
+    }
+
+    /** Adyen's notification has no single status field — each {@code NotificationRequestItem} reports whether ITS {@code eventCode} succeeded via the {@code success} flag. */
+    private static ProviderPaymentStatus mapNotificationStatus(String eventCode, String success) {
+        if (!"true".equals(success)) {
+            return ProviderPaymentStatus.FAILED;
+        }
+        return switch (eventCode) {
+            case "AUTHORISATION", "CAPTURE" -> ProviderPaymentStatus.SUCCEEDED;
+            default -> ProviderPaymentStatus.PENDING;
+        };
     }
 
     private static String string(Map<String, Object> map, String key) {

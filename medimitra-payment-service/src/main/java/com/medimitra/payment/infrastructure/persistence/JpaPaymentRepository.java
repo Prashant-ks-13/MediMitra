@@ -44,12 +44,17 @@ public class JpaPaymentRepository implements PaymentRepository {
     }
 
     @Override
+    public Optional<Payment> findByProviderAndProviderPaymentId(ProviderType provider, String providerPaymentId) {
+        return jpaRepository.findByProviderAndProviderPaymentId(provider.name(), providerPaymentId).map(JpaPaymentRepository::toDomain);
+    }
+
+    @Override
     public void save(Payment payment) {
         jpaRepository.save(new PaymentJpaEntity(
                 payment.id(), payment.booking().type().name(), payment.booking().id(), payment.amount().amountMinor(),
                 payment.amount().currency(), payment.capturedMinor(), payment.refundedMinor(), payment.provider().name(),
-                payment.providerPaymentId(), payment.status().name(), payment.region().name(), payment.version(), payment.createdAt(),
-                payment.updatedAt()));
+                payment.providerPaymentId(), payment.status().name(), payment.failureReason(), payment.region().name(), payment.version(),
+                payment.createdAt(), payment.updatedAt()));
     }
 
     private static Payment toDomain(PaymentJpaEntity entity) {
@@ -57,6 +62,7 @@ public class JpaPaymentRepository implements PaymentRepository {
                 entity.getId(), new BookingRef(BookingType.valueOf(entity.getBookingType()), entity.getBookingId()),
                 new Money(entity.getAmountMinor(), entity.getCurrency()), entity.getCapturedMinor(), entity.getRefundedMinor(),
                 ProviderType.valueOf(entity.getProvider()), entity.getProviderPaymentId(), PaymentStatus.valueOf(entity.getStatus()),
-                Region.valueOf(entity.getRegion()), entity.getVersion(), entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getFailureReason(), Region.valueOf(entity.getRegion()), entity.getVersion(), entity.getCreatedAt(),
+                entity.getUpdatedAt());
     }
 }

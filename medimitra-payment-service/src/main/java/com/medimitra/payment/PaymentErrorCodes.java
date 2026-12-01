@@ -13,4 +13,6 @@ public final class PaymentErrorCodes {
     public static final ErrorCode LIVE_PAYMENT_ALREADY_EXISTS = new ErrorCode("MM-PAY-409-LIVE_PAYMENT_ALREADY_EXISTS");
     public static final ErrorCode PROVIDER_CALL_FAILED = new ErrorCode("MM-PAY-502-PROVIDER_CALL_FAILED");
     public static final ErrorCode PROVIDER_UNAVAILABLE = new ErrorCode("MM-PAY-503-PROVIDER_UNAVAILABLE");
+    /** README section 10.2's {@code WebhookVerifier}: signature didn't check out, or the notification body was malformed. */
+    public static final ErrorCode WEBHOOK_SIGNATURE_INVALID = new ErrorCode("MM-PAY-401-WEBHOOK_SIGNATURE_INVALID");
 }

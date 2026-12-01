@@ -112,7 +112,7 @@ public class RazorpayAdapter implements PaymentProcessor, RefundProcessor, Webho
     public VerifiedWebhookEvent verify(String rawBody, Map<String, String> headers) {
         String signature = headers.get("X-Razorpay-Signature");
         if (signature == null || !signature.equalsIgnoreCase(hmacHex(rawBody))) {
-            throw new TokenTamperedException(PaymentErrorCodes.PROVIDER_CALL_FAILED, "Razorpay webhook signature mismatch");
+            throw new TokenTamperedException(PaymentErrorCodes.WEBHOOK_SIGNATURE_INVALID, "Razorpay webhook signature mismatch");
         }
         try {
             Map<String, Object> body = objectMapper.readValue(rawBody, Map.class);
@@ -120,11 +120,14 @@ public class RazorpayAdapter implements PaymentProcessor, RefundProcessor, Webho
             Map<String, Object> payment = (Map<String, Object>) ((Map<String, Object>) body.get("payload")).get("payment");
             Map<String, Object> entity = (Map<String, Object>) payment.get("entity");
             String paymentId = (String) entity.get("id");
+            long amountMinor = ((Number) entity.get("amount")).longValue();
             // Razorpay has no single dedicated event-id field; synthesize one from the fields that together identify a unique delivery.
             String providerEventId = eventType + ":" + paymentId + ":" + body.get("created_at");
-            return new VerifiedWebhookEvent(ProviderType.RAZORPAY, providerEventId, eventType, paymentId, entity);
+            return new VerifiedWebhookEvent(
+                    ProviderType.RAZORPAY, providerEventId, eventType, paymentId, mapPaymentEntityStatus((String) entity.get("status")),
+                    amountMinor, entity);
         } catch (Exception e) {
-            throw new TokenTamperedException(PaymentErrorCodes.PROVIDER_CALL_FAILED, "malformed Razorpay webhook payload");
+            throw new TokenTamperedException(PaymentErrorCodes.WEBHOOK_SIGNATURE_INVALID, "malformed Razorpay webhook payload");
         }
     }
 
@@ -143,6 +146,16 @@ public class RazorpayAdapter implements PaymentProcessor, RefundProcessor, Webho
             case "created", "attempted" -> ProviderPaymentStatus.PENDING;
             case "paid" -> ProviderPaymentStatus.SUCCEEDED;
             default -> throw new IllegalStateException("unrecognized Razorpay order status: " + razorpayStatus);
+        };
+    }
+
+    /** Razorpay's payment-entity status vocabulary (webhooks) is distinct from its order status vocabulary used by {@link #mapStatus}. */
+    private static ProviderPaymentStatus mapPaymentEntityStatus(String razorpayPaymentStatus) {
+        return switch (razorpayPaymentStatus) {
+            case "created", "authorized" -> ProviderPaymentStatus.PENDING;
+            case "captured" -> ProviderPaymentStatus.SUCCEEDED;
+            case "failed" -> ProviderPaymentStatus.FAILED;
+            default -> throw new IllegalStateException("unrecognized Razorpay payment status: " + razorpayPaymentStatus);
         };
     }
 
