@@ -88,4 +88,23 @@ public record Payment(
             case CREATED, PENDING, AUTHORIZED, CAPTURED, PARTIALLY_REFUNDED -> false;
         };
     }
+
+    /** README section 10.1's {@code CHECK (refunded_minor <= captured_minor)} cap — how much is left to refund. */
+    public long refundableMinor() {
+        return capturedMinor - refundedMinor;
+    }
+
+    /**
+     * README section 10.8: {@code CAPTURED --> PARTIALLY_REFUNDED} (refund &lt; captured) or
+     * {@code --> REFUNDED} (refund = captured). {@code additionalRefundedMinor} must not exceed
+     * {@link #refundableMinor()} — callers (currently only {@code RefundService}) are responsible
+     * for that cap check, same convention as every other transition here.
+     */
+    public Payment applyRefund(long additionalRefundedMinor, Instant now) {
+        long newRefundedMinor = refundedMinor + additionalRefundedMinor;
+        PaymentStatus newStatus = newRefundedMinor >= capturedMinor ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
+        return new Payment(
+                id, booking, amount, capturedMinor, newRefundedMinor, provider, providerPaymentId, newStatus, null, region, version + 1,
+                createdAt, now);
+    }
 }

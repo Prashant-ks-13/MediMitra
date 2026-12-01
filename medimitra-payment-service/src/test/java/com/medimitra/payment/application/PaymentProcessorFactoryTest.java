@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.medimitra.common.core.Region;
 import com.medimitra.payment.application.port.PaymentProcessor;
+import com.medimitra.payment.application.port.RefundProcessor;
 import com.medimitra.payment.domain.PaymentMethod;
 import com.medimitra.payment.domain.ProviderType;
 import java.util.List;
@@ -44,5 +45,31 @@ class PaymentProcessorFactoryTest {
         PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(), new PaymentRoutingConfig(Map.of(Region.IN, ProviderType.RAZORPAY)));
 
         assertThrows(IllegalStateException.class, () -> factory.forContext(Region.IN, PaymentMethod.UPI));
+    }
+
+    @Test
+    void refundProcessorForReturnsTheUnwrappedAdapterForThatProvider() {
+        PaymentProcessor razorpay = mock(
+                PaymentProcessor.class, org.mockito.Mockito.withSettings().extraInterfaces(RefundProcessor.class));
+        when(razorpay.provider()).thenReturn(ProviderType.RAZORPAY);
+        PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(razorpay), new PaymentRoutingConfig(Map.of()));
+
+        assertEquals(razorpay, factory.refundProcessorFor(ProviderType.RAZORPAY));
+    }
+
+    @Test
+    void refundProcessorForRejectsAProviderWithNoRegisteredBean() {
+        PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(), new PaymentRoutingConfig(Map.of()));
+
+        assertThrows(IllegalStateException.class, () -> factory.refundProcessorFor(ProviderType.RAZORPAY));
+    }
+
+    @Test
+    void refundProcessorForRejectsAProviderThatDoesNotImplementRefundProcessor() {
+        PaymentProcessor razorpay = mock(PaymentProcessor.class);
+        when(razorpay.provider()).thenReturn(ProviderType.RAZORPAY);
+        PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(razorpay), new PaymentRoutingConfig(Map.of()));
+
+        assertThrows(IllegalStateException.class, () -> factory.refundProcessorFor(ProviderType.RAZORPAY));
     }
 }

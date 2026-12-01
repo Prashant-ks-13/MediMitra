@@ -94,4 +94,26 @@ class PaymentTest {
 
         assertFalse(pending.isTerminal());
     }
+
+    @Test
+    void applyRefundMovesToPartiallyRefundedWhenLessThanCapturedIsRefunded() {
+        Payment captured = pendingPayment().capture(50000, Instant.parse("2026-01-05T09:00:02Z"));
+
+        Payment refunded = captured.applyRefund(20000, Instant.parse("2026-01-05T09:00:03Z"));
+
+        assertEquals(PaymentStatus.PARTIALLY_REFUNDED, refunded.status());
+        assertEquals(20000, refunded.refundedMinor());
+        assertEquals(30000, refunded.refundableMinor());
+    }
+
+    @Test
+    void applyRefundMovesToRefundedWhenTheFullCapturedAmountIsRefunded() {
+        Payment captured = pendingPayment().capture(50000, Instant.parse("2026-01-05T09:00:02Z"));
+
+        Payment refunded = captured.applyRefund(50000, Instant.parse("2026-01-05T09:00:03Z"));
+
+        assertEquals(PaymentStatus.REFUNDED, refunded.status());
+        assertEquals(0, refunded.refundableMinor());
+        assertTrue(refunded.isTerminal());
+    }
 }
