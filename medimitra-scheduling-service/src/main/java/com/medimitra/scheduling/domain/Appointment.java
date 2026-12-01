@@ -55,6 +55,11 @@ public record Appointment(
         return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, region, AppointmentStatus.EXPIRED, null, createdAt, now);
     }
 
+    /** README section 12.2's {@code PENDING_PAYMENT --> CONFIRMED} — only reached after Payment has synchronously verified a real capture. */
+    public Appointment confirm(Instant now) {
+        return new Appointment(id, slotId, holdId, patientId, bookedBy, mode, region, AppointmentStatus.CONFIRMED, null, createdAt, now);
+    }
+
     public boolean isCancelled() {
         return status == AppointmentStatus.CANCELLED;
     }
