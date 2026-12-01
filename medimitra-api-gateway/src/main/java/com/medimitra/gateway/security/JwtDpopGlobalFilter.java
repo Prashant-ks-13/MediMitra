@@ -42,7 +42,13 @@ import reactor.core.publisher.Mono;
  */
 public class JwtDpopGlobalFilter implements GlobalFilter, Ordered {
 
-    public static final String PUBLIC_ROUTE_METADATA_KEY = "medimitra.public";
+    /**
+     * No dot in this key — Spring Boot's YAML property-source flattening treats a dotted metadata
+     * key as a nested path (so YAML's {@code medimitra.public: true} binds as the nested map
+     * {@code {medimitra: {public: true}}}, not a single {@code "medimitra.public"} entry), which
+     * silently made every YAML-declared public route require a token anyway.
+     */
+    public static final String PUBLIC_ROUTE_METADATA_KEY = "public";
 
     /** Exchange attribute the validated {@link AuthenticatedPrincipal} is stored under for later filters (e.g. rate limiting). */
     public static final String PRINCIPAL_ATTRIBUTE = JwtDpopGlobalFilter.class.getName() + ".principal";

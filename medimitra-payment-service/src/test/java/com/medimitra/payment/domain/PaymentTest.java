@@ -1,7 +1,9 @@
 package com.medimitra.payment.domain;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
@@ -45,5 +47,51 @@ class PaymentTest {
         assertEquals(1, pending.version());
         assertEquals(createdAt, pending.createdAt());
         assertEquals(pendingAt, pending.updatedAt());
+    }
+
+    private Payment pendingPayment() {
+        return Payment
+                .create(UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"),
+                        ProviderType.RAZORPAY, Region.IN, Instant.parse("2026-01-05T09:00:00Z"))
+                .markPending("order_abc123", Instant.parse("2026-01-05T09:00:01Z"));
+    }
+
+    @Test
+    void authorizeMovesToAuthorized() {
+        Payment pending = pendingPayment();
+
+        Payment authorized = pending.authorize(Instant.parse("2026-01-05T09:00:02Z"));
+
+        assertEquals(PaymentStatus.AUTHORIZED, authorized.status());
+        assertFalse(authorized.isTerminal());
+    }
+
+    @Test
+    void captureMovesToCapturedAndRecordsTheCapturedAmount() {
+        Payment pending = pendingPayment();
+
+        Payment captured = pending.capture(50000, Instant.parse("2026-01-05T09:00:02Z"));
+
+        assertEquals(PaymentStatus.CAPTURED, captured.status());
+        assertEquals(50000, captured.capturedMinor());
+        assertFalse(captured.isTerminal());
+    }
+
+    @Test
+    void failMovesToFailedAndRecordsTheReason() {
+        Payment pending = pendingPayment();
+
+        Payment failed = pending.fail("card_declined", Instant.parse("2026-01-05T09:00:02Z"));
+
+        assertEquals(PaymentStatus.FAILED, failed.status());
+        assertEquals("card_declined", failed.failureReason());
+        assertTrue(failed.isTerminal());
+    }
+
+    @Test
+    void createdAndPendingAreNotTerminal() {
+        Payment pending = pendingPayment();
+
+        assertFalse(pending.isTerminal());
     }
 }

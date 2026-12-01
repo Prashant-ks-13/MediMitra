@@ -8,18 +8,23 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.medimitra.common.contracts.event.PaymentFailedV1;
+import com.medimitra.common.contracts.event.PaymentSucceededV1;
 import com.medimitra.common.core.Money;
 import com.medimitra.common.core.RandomIdGenerator;
 import com.medimitra.common.core.Region;
 import com.medimitra.common.core.SystemClockProvider;
 import com.medimitra.common.core.exception.ConflictException;
 import com.medimitra.common.core.exception.ResourceNotFoundException;
+import com.medimitra.common.messaging.EventEnvelope;
+import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.payment.application.port.PaymentIntentRequest;
 import com.medimitra.payment.application.port.PaymentIntentResult;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.ProviderPaymentRef;
 import com.medimitra.payment.application.port.ProviderPaymentStatus;
+import com.medimitra.payment.application.port.VerifiedWebhookEvent;
 import com.medimitra.payment.domain.BookingRef;
 import com.medimitra.payment.domain.BookingType;
 import com.medimitra.payment.domain.Payment;
@@ -29,6 +34,7 @@ import com.medimitra.payment.domain.ProviderType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -45,6 +51,10 @@ class PaymentServiceTest {
                 java.util.List.of(processor), new PaymentRoutingConfig(java.util.Map.of(Region.IN, processor.provider())));
     }
 
+    private PaymentService service(PaymentRepository repository, PaymentProcessor processor, EventPublisher eventPublisher) {
+        return new PaymentService(repository, factoryReturning(processor), eventPublisher, clockProvider, new RandomIdGenerator());
+    }
+
     @Test
     void createPaymentCallsTheProcessorAndSavesAPendingPayment() {
         PaymentProcessor processor = mock(PaymentProcessor.class);
@@ -53,7 +63,7 @@ class PaymentServiceTest {
         when(processor.createIntent(any())).thenReturn(
                 new PaymentIntentResult(new ProviderPaymentRef(ProviderType.RAZORPAY, providerPaymentId.toString()), ProviderPaymentStatus.PENDING));
         PaymentRepository repository = mock(PaymentRepository.class);
-        PaymentService service = new PaymentService(repository, factoryReturning(processor), clockProvider, new RandomIdGenerator());
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
         BookingRef booking = new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID());
         Money amount = new Money(50000, "INR");
 
@@ -72,7 +82,7 @@ class PaymentServiceTest {
         when(repository.existsActiveForBooking(booking.type(), booking.id())).thenReturn(true);
         PaymentProcessor processor = mock(PaymentProcessor.class);
         when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
-        PaymentService service = new PaymentService(repository, factoryReturning(processor), clockProvider, new RandomIdGenerator());
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
 
         assertThrows(
                 ConflictException.class,
@@ -86,7 +96,7 @@ class PaymentServiceTest {
         when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
         when(processor.createIntent(any())).thenThrow(new RuntimeException("provider down"));
         PaymentRepository repository = mock(PaymentRepository.class);
-        PaymentService service = new PaymentService(repository, factoryReturning(processor), clockProvider, new RandomIdGenerator());
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
         BookingRef booking = new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID());
 
         assertThrows(RuntimeException.class, () -> service.createPayment(booking, new Money(50000, "INR"), Region.IN, PaymentMethod.UPI));
@@ -103,7 +113,7 @@ class PaymentServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(payment));
         PaymentProcessor processor = mock(PaymentProcessor.class);
         when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
-        PaymentService service = new PaymentService(repository, factoryReturning(processor), clockProvider, new RandomIdGenerator());
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
 
         assertEquals(payment, service.getPayment(id));
     }
@@ -115,8 +125,125 @@ class PaymentServiceTest {
         when(repository.findById(id)).thenReturn(Optional.empty());
         PaymentProcessor processor = mock(PaymentProcessor.class);
         when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
-        PaymentService service = new PaymentService(repository, factoryReturning(processor), clockProvider, new RandomIdGenerator());
+        PaymentService service = service(repository, processor, mock(EventPublisher.class));
 
         assertThrows(ResourceNotFoundException.class, () -> service.getPayment(id));
+    }
+
+    private Payment pendingPayment(UUID providerPaymentId) {
+        return Payment
+                .create(UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"),
+                        ProviderType.RAZORPAY, Region.IN, NOW.minusSeconds(60))
+                .markPending(providerPaymentId.toString(), NOW.minusSeconds(30));
+    }
+
+    @Test
+    void applyProviderEventCapturesOnSucceededAndPublishesPaymentSucceeded() {
+        UUID providerPaymentId = UUID.randomUUID();
+        Payment pending = pendingPayment(providerPaymentId);
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findByProviderAndProviderPaymentId(ProviderType.RAZORPAY, providerPaymentId.toString())).thenReturn(Optional.of(pending));
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        PaymentService service = service(repository, processor, eventPublisher);
+        VerifiedWebhookEvent event = new VerifiedWebhookEvent(
+                ProviderType.RAZORPAY, "evt-1", "payment.captured", providerPaymentId.toString(), ProviderPaymentStatus.SUCCEEDED, 50000,
+                Map.of());
+
+        service.applyProviderEvent(event);
+
+        org.mockito.ArgumentCaptor<Payment> saved = org.mockito.ArgumentCaptor.forClass(Payment.class);
+        verify(repository).save(saved.capture());
+        assertEquals(PaymentStatus.CAPTURED, saved.getValue().status());
+        assertEquals(50000, saved.getValue().capturedMinor());
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<EventEnvelope<PaymentSucceededV1>> envelope = org.mockito.ArgumentCaptor.forClass(EventEnvelope.class);
+        verify(eventPublisher).publish(envelope.capture());
+        assertEquals(pending.id(), envelope.getValue().payload().paymentId());
+    }
+
+    @Test
+    void applyProviderEventFailsOnFailedAndPublishesPaymentFailed() {
+        UUID providerPaymentId = UUID.randomUUID();
+        Payment pending = pendingPayment(providerPaymentId);
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findByProviderAndProviderPaymentId(ProviderType.RAZORPAY, providerPaymentId.toString())).thenReturn(Optional.of(pending));
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        PaymentService service = service(repository, processor, eventPublisher);
+        VerifiedWebhookEvent event = new VerifiedWebhookEvent(
+                ProviderType.RAZORPAY, "evt-1", "payment.failed", providerPaymentId.toString(), ProviderPaymentStatus.FAILED, 50000,
+                Map.of());
+
+        service.applyProviderEvent(event);
+
+        org.mockito.ArgumentCaptor<Payment> saved = org.mockito.ArgumentCaptor.forClass(Payment.class);
+        verify(repository).save(saved.capture());
+        assertEquals(PaymentStatus.FAILED, saved.getValue().status());
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<EventEnvelope<PaymentFailedV1>> envelope = org.mockito.ArgumentCaptor.forClass(EventEnvelope.class);
+        verify(eventPublisher).publish(envelope.capture());
+        assertEquals(pending.id(), envelope.getValue().payload().paymentId());
+    }
+
+    @Test
+    void applyProviderEventAuthorizesOnPendingWithoutPublishingAnything() {
+        UUID providerPaymentId = UUID.randomUUID();
+        Payment pending = pendingPayment(providerPaymentId);
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findByProviderAndProviderPaymentId(ProviderType.RAZORPAY, providerPaymentId.toString())).thenReturn(Optional.of(pending));
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        PaymentService service = service(repository, processor, eventPublisher);
+        VerifiedWebhookEvent event = new VerifiedWebhookEvent(
+                ProviderType.RAZORPAY, "evt-1", "payment.authorized", providerPaymentId.toString(), ProviderPaymentStatus.PENDING, 50000,
+                Map.of());
+
+        service.applyProviderEvent(event);
+
+        org.mockito.ArgumentCaptor<Payment> saved = org.mockito.ArgumentCaptor.forClass(Payment.class);
+        verify(repository).save(saved.capture());
+        assertEquals(PaymentStatus.AUTHORIZED, saved.getValue().status());
+        verify(eventPublisher, never()).publish(any());
+    }
+
+    @Test
+    void applyProviderEventIsANoOpWhenNoMatchingPaymentExists() {
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findByProviderAndProviderPaymentId(any(), any())).thenReturn(Optional.empty());
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        PaymentService service = service(repository, processor, eventPublisher);
+        VerifiedWebhookEvent event = new VerifiedWebhookEvent(
+                ProviderType.RAZORPAY, "evt-1", "payment.captured", "unknown-ref", ProviderPaymentStatus.SUCCEEDED, 50000, Map.of());
+
+        service.applyProviderEvent(event);
+
+        verify(repository, never()).save(any());
+        verify(eventPublisher, never()).publish(any());
+    }
+
+    @Test
+    void applyProviderEventIsANoOpWhenThePaymentIsAlreadyTerminal() {
+        UUID providerPaymentId = UUID.randomUUID();
+        Payment failed = pendingPayment(providerPaymentId).fail("declined", NOW.minusSeconds(10));
+        PaymentRepository repository = mock(PaymentRepository.class);
+        when(repository.findByProviderAndProviderPaymentId(ProviderType.RAZORPAY, providerPaymentId.toString())).thenReturn(Optional.of(failed));
+        PaymentProcessor processor = mock(PaymentProcessor.class);
+        when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        PaymentService service = service(repository, processor, eventPublisher);
+        VerifiedWebhookEvent event = new VerifiedWebhookEvent(
+                ProviderType.RAZORPAY, "evt-2", "payment.captured", providerPaymentId.toString(), ProviderPaymentStatus.SUCCEEDED, 50000,
+                Map.of());
+
+        service.applyProviderEvent(event);
+
+        verify(repository, never()).save(any());
+        verify(eventPublisher, never()).publish(any());
     }
 }

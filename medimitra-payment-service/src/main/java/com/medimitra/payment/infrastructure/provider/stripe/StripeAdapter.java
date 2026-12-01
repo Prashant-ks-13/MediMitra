@@ -128,7 +128,7 @@ public class StripeAdapter implements PaymentProcessor, RefundProcessor, Webhook
             }
         }
         if (timestamp == null || v1 == null || !v1.equalsIgnoreCase(hmacHex(timestamp + "." + rawBody))) {
-            throw new TokenTamperedException(PaymentErrorCodes.PROVIDER_CALL_FAILED, "Stripe webhook signature mismatch");
+            throw new TokenTamperedException(PaymentErrorCodes.WEBHOOK_SIGNATURE_INVALID, "Stripe webhook signature mismatch");
         }
         try {
             Map<String, Object> event = objectMapper.readValue(rawBody, Map.class);
@@ -136,9 +136,12 @@ public class StripeAdapter implements PaymentProcessor, RefundProcessor, Webhook
             String eventType = (String) event.get("type");
             Map<String, Object> object = (Map<String, Object>) ((Map<String, Object>) event.get("data")).get("object");
             String paymentIntentId = (String) object.get("id");
-            return new VerifiedWebhookEvent(ProviderType.STRIPE, eventId, eventType, paymentIntentId, object);
+            long amountMinor = ((Number) object.get("amount")).longValue();
+            return new VerifiedWebhookEvent(
+                    ProviderType.STRIPE, eventId, eventType, paymentIntentId, mapStatus((String) object.get("status")), amountMinor,
+                    object);
         } catch (Exception e) {
-            throw new TokenTamperedException(PaymentErrorCodes.PROVIDER_CALL_FAILED, "malformed Stripe webhook payload");
+            throw new TokenTamperedException(PaymentErrorCodes.WEBHOOK_SIGNATURE_INVALID, "malformed Stripe webhook payload");
         }
     }
 

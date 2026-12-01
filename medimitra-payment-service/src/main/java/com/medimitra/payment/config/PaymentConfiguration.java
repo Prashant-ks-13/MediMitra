@@ -3,11 +3,16 @@ package com.medimitra.payment.config;
 import com.medimitra.common.core.ClockProvider;
 import com.medimitra.common.core.IdGenerator;
 import com.medimitra.common.core.Region;
+import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.payment.application.PaymentProcessorFactory;
 import com.medimitra.payment.application.PaymentRoutingConfig;
 import com.medimitra.payment.application.PaymentService;
+import com.medimitra.payment.application.WebhookService;
+import com.medimitra.payment.application.WebhookVerifierRegistry;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
+import com.medimitra.payment.application.port.ProcessedWebhookRepository;
+import com.medimitra.payment.application.port.WebhookVerifier;
 import com.medimitra.payment.domain.ProviderType;
 import com.medimitra.payment.infrastructure.provider.adyen.AdyenAdapter;
 import com.medimitra.payment.infrastructure.provider.razorpay.RazorpayAdapter;
@@ -63,7 +68,22 @@ public class PaymentConfiguration {
 
     @Bean
     public PaymentService paymentService(
-            PaymentRepository repository, PaymentProcessorFactory factory, ClockProvider clockProvider, IdGenerator idGenerator) {
-        return new PaymentService(repository, factory, clockProvider, idGenerator);
+            PaymentRepository repository, PaymentProcessorFactory factory, EventPublisher eventPublisher, ClockProvider clockProvider,
+            IdGenerator idGenerator) {
+        return new PaymentService(repository, factory, eventPublisher, clockProvider, idGenerator);
+    }
+
+    @Bean
+    public WebhookVerifierRegistry webhookVerifierRegistry(RazorpayAdapter razorpayAdapter, StripeAdapter stripeAdapter, AdyenAdapter adyenAdapter) {
+        Map<ProviderType, WebhookVerifier> verifiers = Map.of(
+                ProviderType.RAZORPAY, razorpayAdapter, ProviderType.STRIPE, stripeAdapter, ProviderType.ADYEN, adyenAdapter);
+        return new WebhookVerifierRegistry(verifiers);
+    }
+
+    @Bean
+    public WebhookService webhookService(
+            WebhookVerifierRegistry verifiers, ProcessedWebhookRepository processedWebhooks, PaymentService paymentService,
+            ClockProvider clockProvider) {
+        return new WebhookService(verifiers, processedWebhooks, paymentService, clockProvider);
     }
 }

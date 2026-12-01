@@ -102,6 +102,8 @@ class AdyenAdapterTest extends PaymentProcessorContractTest {
         assertEquals(ProviderType.ADYEN, event.provider());
         assertEquals("psp_test123", event.providerPaymentId());
         assertEquals("AUTHORISATION", event.eventType());
+        assertEquals(com.medimitra.payment.application.port.ProviderPaymentStatus.SUCCEEDED, event.status());
+        assertEquals(50000, event.amountMinor());
     }
 
     @Test

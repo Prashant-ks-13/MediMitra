@@ -90,7 +90,7 @@ class StripeAdapterTest extends PaymentProcessorContractTest {
 
     @Test
     void verifyAcceptsACorrectlySignedWebhook() throws Exception {
-        String rawBody = "{\"id\":\"evt_test123\",\"type\":\"payment_intent.succeeded\",\"data\":{\"object\":{\"id\":\"pi_test123\",\"status\":\"succeeded\"}}}";
+        String rawBody = "{\"id\":\"evt_test123\",\"type\":\"payment_intent.succeeded\",\"data\":{\"object\":{\"id\":\"pi_test123\",\"status\":\"succeeded\",\"amount\":50000}}}";
         String timestamp = "1700000000";
         String signature = "t=" + timestamp + ",v1=" + hmacHex(timestamp + "." + rawBody, WEBHOOK_SECRET);
 
@@ -99,6 +99,8 @@ class StripeAdapterTest extends PaymentProcessorContractTest {
         assertEquals(ProviderType.STRIPE, event.provider());
         assertEquals("pi_test123", event.providerPaymentId());
         assertEquals("payment_intent.succeeded", event.eventType());
+        assertEquals(com.medimitra.payment.application.port.ProviderPaymentStatus.SUCCEEDED, event.status());
+        assertEquals(50000, event.amountMinor());
     }
 
     @Test

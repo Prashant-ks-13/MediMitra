@@ -22,6 +22,7 @@ public record Payment(
         ProviderType provider,
         String providerPaymentId,
         PaymentStatus status,
+        String failureReason,
         Region region,
         long version,
         Instant createdAt,
@@ -39,7 +40,7 @@ public record Payment(
     }
 
     public static Payment create(UUID id, BookingRef booking, Money amount, ProviderType provider, Region region, Instant now) {
-        return new Payment(id, booking, amount, 0L, 0L, provider, null, PaymentStatus.CREATED, region, 0, now, now);
+        return new Payment(id, booking, amount, 0L, 0L, provider, null, PaymentStatus.CREATED, null, region, 0, now, now);
     }
 
     /**
@@ -51,7 +52,40 @@ public record Payment(
      */
     public Payment markPending(String providerPaymentId, Instant now) {
         return new Payment(
-                id, booking, amount, capturedMinor, refundedMinor, provider, providerPaymentId, PaymentStatus.PENDING, region, version + 1,
-                createdAt, now);
+                id, booking, amount, capturedMinor, refundedMinor, provider, providerPaymentId, PaymentStatus.PENDING, null, region,
+                version + 1, createdAt, now);
+    }
+
+    /** README section 10.8: {@code PENDING --> AUTHORIZED} — authorised but not yet captured (cards, 3DS2). */
+    public Payment authorize(Instant now) {
+        return new Payment(
+                id, booking, amount, capturedMinor, refundedMinor, provider, providerPaymentId, PaymentStatus.AUTHORIZED, null, region,
+                version + 1, createdAt, now);
+    }
+
+    /**
+     * README section 10.8: {@code PENDING --> CAPTURED} (auto-capture methods) or
+     * {@code AUTHORIZED --> CAPTURED}. Full fund capture — {@code amountMinor} is trusted from the
+     * provider's own webhook, never recomputed here.
+     */
+    public Payment capture(long amountMinor, Instant now) {
+        return new Payment(
+                id, booking, amount, amountMinor, refundedMinor, provider, providerPaymentId, PaymentStatus.CAPTURED, null, region,
+                version + 1, createdAt, now);
+    }
+
+    /** README section 10.8: {@code PENDING --> FAILED} — the provider declined the payment. */
+    public Payment fail(String reason, Instant now) {
+        return new Payment(
+                id, booking, amount, capturedMinor, refundedMinor, provider, providerPaymentId, PaymentStatus.FAILED, reason, region,
+                version + 1, createdAt, now);
+    }
+
+    /** Whether this payment has reached one of README section 10.8's terminal states. */
+    public boolean isTerminal() {
+        return switch (status) {
+            case FAILED, EXPIRED, VOIDED, REFUNDED -> true;
+            case CREATED, PENDING, AUTHORIZED, CAPTURED, PARTIALLY_REFUNDED -> false;
+        };
     }
 }

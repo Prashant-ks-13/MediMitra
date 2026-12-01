@@ -1,6 +1,7 @@
 package com.medimitra.payment.infrastructure.persistence;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -8,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface PaymentJpaRepository extends JpaRepository<PaymentJpaEntity, UUID> {
 
     boolean existsByBookingTypeAndBookingIdAndStatusIn(String bookingType, UUID bookingId, List<String> statuses);
+
+    Optional<PaymentJpaEntity> findByProviderAndProviderPaymentId(String provider, String providerPaymentId);
 }

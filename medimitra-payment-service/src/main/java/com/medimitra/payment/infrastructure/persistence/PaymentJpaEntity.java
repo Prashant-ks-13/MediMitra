@@ -41,6 +41,8 @@ class PaymentJpaEntity {
     @Column(nullable = false)
     private String status;
 
+    private String failureReason;
+
     @Column(nullable = false)
     private String region;
 
@@ -68,6 +70,7 @@ class PaymentJpaEntity {
             String provider,
             String providerPaymentId,
             String status,
+            String failureReason,
             String region,
             long version,
             Instant createdAt,
@@ -82,6 +85,7 @@ class PaymentJpaEntity {
         this.provider = provider;
         this.providerPaymentId = providerPaymentId;
         this.status = status;
+        this.failureReason = failureReason;
         this.region = region;
         this.version = version;
         this.createdAt = createdAt;
@@ -126,6 +130,10 @@ class PaymentJpaEntity {
 
     String getStatus() {
         return status;
+    }
+
+    String getFailureReason() {
+        return failureReason;
     }
 
     String getRegion() {
