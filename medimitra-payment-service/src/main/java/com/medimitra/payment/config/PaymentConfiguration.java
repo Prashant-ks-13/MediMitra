@@ -7,13 +7,21 @@ import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.payment.application.PaymentProcessorFactory;
 import com.medimitra.payment.application.PaymentRoutingConfig;
 import com.medimitra.payment.application.PaymentService;
+import com.medimitra.payment.application.RefundService;
 import com.medimitra.payment.application.WebhookService;
 import com.medimitra.payment.application.WebhookVerifierRegistry;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.ProcessedWebhookRepository;
+import com.medimitra.payment.application.port.RefundRepository;
 import com.medimitra.payment.application.port.WebhookVerifier;
+import com.medimitra.payment.domain.NoShowPolicy;
+import com.medimitra.payment.domain.ProviderCancelledPolicy;
 import com.medimitra.payment.domain.ProviderType;
+import com.medimitra.payment.domain.RefundPolicyResolver;
+import com.medimitra.payment.domain.RefundReason;
+import com.medimitra.payment.domain.SystemErrorPolicy;
+import com.medimitra.payment.domain.TieredCancellationPolicy;
 import com.medimitra.payment.infrastructure.provider.adyen.AdyenAdapter;
 import com.medimitra.payment.infrastructure.provider.razorpay.RazorpayAdapter;
 import com.medimitra.payment.infrastructure.provider.stripe.StripeAdapter;
@@ -85,5 +93,20 @@ public class PaymentConfiguration {
             WebhookVerifierRegistry verifiers, ProcessedWebhookRepository processedWebhooks, PaymentService paymentService,
             ClockProvider clockProvider) {
         return new WebhookService(verifiers, processedWebhooks, paymentService, clockProvider);
+    }
+
+    @Bean
+    public RefundPolicyResolver refundPolicyResolver() {
+        return new RefundPolicyResolver(Map.of(
+                RefundReason.PROVIDER_CANCELLED, new ProviderCancelledPolicy(), RefundReason.PATIENT_CANCELLED,
+                new TieredCancellationPolicy(), RefundReason.NO_SHOW, new NoShowPolicy(), RefundReason.SYSTEM_ERROR,
+                new SystemErrorPolicy()));
+    }
+
+    @Bean
+    public RefundService refundService(
+            RefundRepository refunds, PaymentRepository payments, RefundPolicyResolver policies, PaymentProcessorFactory factory,
+            EventPublisher eventPublisher, ClockProvider clockProvider, IdGenerator idGenerator) {
+        return new RefundService(refunds, payments, policies, factory, eventPublisher, clockProvider, idGenerator);
     }
 }
