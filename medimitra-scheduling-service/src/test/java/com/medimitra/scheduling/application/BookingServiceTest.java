@@ -15,8 +15,10 @@ import com.medimitra.common.core.exception.ConsentRequiredException;
 import com.medimitra.common.core.exception.InvalidStateTransitionException;
 import com.medimitra.common.core.exception.ResourceNotFoundException;
 import com.medimitra.common.core.exception.SlotUnavailableException;
+import com.medimitra.common.core.exception.ConflictException;
 import com.medimitra.common.messaging.EventEnvelope;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.common.security.PaymentVerificationClient;
 import com.medimitra.scheduling.application.port.AppointmentRepository;
 import com.medimitra.scheduling.application.port.SlotRepository;
 import com.medimitra.scheduling.domain.Appointment;
@@ -41,8 +43,17 @@ class BookingServiceTest {
     private final SystemClockProvider clockProvider = new SystemClockProvider(Clock.fixed(NOW, ZoneOffset.UTC));
 
     private BookingService service(SlotRepository slotRepository, AppointmentRepository appointmentRepository, EventPublisher eventPublisher) {
+        return service(slotRepository, appointmentRepository, eventPublisher, mock(PaymentVerificationClient.class));
+    }
+
+    private BookingService service(
+            SlotRepository slotRepository,
+            AppointmentRepository appointmentRepository,
+            EventPublisher eventPublisher,
+            PaymentVerificationClient paymentVerificationClient) {
         return new BookingService(
-                slotRepository, appointmentRepository, eventPublisher, clockProvider, new RandomIdGenerator(), Duration.ofMinutes(10));
+                slotRepository, appointmentRepository, eventPublisher, clockProvider, new RandomIdGenerator(), Duration.ofMinutes(10),
+                paymentVerificationClient);
     }
 
     @Test
@@ -204,5 +215,81 @@ class BookingServiceTest {
         service.expireHold(appointmentId);
 
         verify(slotRepository, org.mockito.Mockito.never()).release(any(), any());
+    }
+
+    @Test
+    void confirmVerifiesPaymentBooksTheSlotAndMarksTheAppointmentConfirmed() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        when(slotRepository.markBooked(appointment.slotId(), appointment.holdId())).thenReturn(true);
+        PaymentVerificationClient paymentVerificationClient = mock(PaymentVerificationClient.class);
+        when(paymentVerificationClient.isCaptured(paymentId, appointmentId)).thenReturn(true);
+        BookingService service = service(slotRepository, appointmentRepository, mock(EventPublisher.class), paymentVerificationClient);
+
+        Appointment confirmed = service.confirm(appointmentId, paymentId);
+
+        assertEquals(com.medimitra.scheduling.domain.AppointmentStatus.CONFIRMED, confirmed.status());
+        verify(slotRepository).markBooked(appointment.slotId(), appointment.holdId());
+        verify(appointmentRepository).save(confirmed);
+    }
+
+    @Test
+    void confirmRejectsWhenPaymentIsNotVerified() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        PaymentVerificationClient paymentVerificationClient = mock(PaymentVerificationClient.class);
+        when(paymentVerificationClient.isCaptured(paymentId, appointmentId)).thenReturn(false);
+        BookingService service = service(slotRepository, appointmentRepository, mock(EventPublisher.class), paymentVerificationClient);
+
+        assertThrows(ConflictException.class, () -> service.confirm(appointmentId, paymentId));
+        verify(slotRepository, org.mockito.Mockito.never()).markBooked(any(), any());
+    }
+
+    @Test
+    void confirmRejectsWhenTheAppointmentIsNotPendingPayment() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Appointment cancelled = Appointment
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                        NOW.minusSeconds(120))
+                .cancel("changed my mind", NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(cancelled));
+        PaymentVerificationClient paymentVerificationClient = mock(PaymentVerificationClient.class);
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class), paymentVerificationClient);
+
+        assertThrows(InvalidStateTransitionException.class, () -> service.confirm(appointmentId, paymentId));
+        verify(paymentVerificationClient, org.mockito.Mockito.never()).isCaptured(any(), any());
+    }
+
+    @Test
+    void confirmRejectsWhenTheHoldExpiredWhilePaymentWasBeingVerified() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        when(slotRepository.markBooked(appointment.slotId(), appointment.holdId())).thenReturn(false);
+        PaymentVerificationClient paymentVerificationClient = mock(PaymentVerificationClient.class);
+        when(paymentVerificationClient.isCaptured(paymentId, appointmentId)).thenReturn(true);
+        BookingService service = service(slotRepository, appointmentRepository, mock(EventPublisher.class), paymentVerificationClient);
+
+        assertThrows(SlotUnavailableException.class, () -> service.confirm(appointmentId, paymentId));
+        verify(appointmentRepository, org.mockito.Mockito.never()).save(any());
     }
 }

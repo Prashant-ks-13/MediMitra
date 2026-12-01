@@ -163,6 +163,40 @@ class JpaSlotRepositoryTest {
         assertEquals(com.medimitra.scheduling.domain.SlotStatus.HELD, found.status());
     }
 
+    @Test
+    void markBookedTransitionsAHeldSlotToBookedWhenTheHoldIdMatches() {
+        JpaSlotRepository repository = new JpaSlotRepository(jpaRepository);
+        UUID slotId = UUID.randomUUID();
+        UUID doctorId = UUID.randomUUID();
+        Instant start = Instant.parse("2026-01-05T09:00:00Z");
+        repository.saveAll(List.of(Slot.open(slotId, doctorId, start, start.plusSeconds(1800))));
+        UUID holdId = UUID.randomUUID();
+        repository.tryHold(slotId, holdId, start.plusSeconds(600), start);
+
+        boolean booked = repository.markBooked(slotId, holdId);
+
+        assertTrue(booked);
+        Slot found = repository.findByDoctorIdAndTimeRange(doctorId, start, start.plusSeconds(1800)).get(0);
+        assertEquals(com.medimitra.scheduling.domain.SlotStatus.BOOKED, found.status());
+    }
+
+    @Test
+    void markBookedIsANoOpWhenTheHoldIdDoesNotMatch() {
+        JpaSlotRepository repository = new JpaSlotRepository(jpaRepository);
+        UUID slotId = UUID.randomUUID();
+        UUID doctorId = UUID.randomUUID();
+        Instant start = Instant.parse("2026-01-05T09:00:00Z");
+        repository.saveAll(List.of(Slot.open(slotId, doctorId, start, start.plusSeconds(1800))));
+        UUID holdId = UUID.randomUUID();
+        repository.tryHold(slotId, holdId, start.plusSeconds(600), start);
+
+        boolean booked = repository.markBooked(slotId, UUID.randomUUID());
+
+        assertFalse(booked);
+        Slot found = repository.findByDoctorIdAndTimeRange(doctorId, start, start.plusSeconds(1800)).get(0);
+        assertEquals(com.medimitra.scheduling.domain.SlotStatus.HELD, found.status());
+    }
+
     /**
      * Matches README section 10.3/10.4's guarantee: the atomic conditional {@code UPDATE} is the
      * only thing standing between two patients grabbing the same slot — exactly one of two

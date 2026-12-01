@@ -34,4 +34,12 @@ interface SlotJpaRepository extends JpaRepository<SlotJpaEntity, UUID> {
                     + "WHERE id = :slotId AND hold_id = :holdId",
             nativeQuery = true)
     int release(@Param("slotId") UUID slotId, @Param("holdId") UUID holdId);
+
+    /** Only books if {@code holdId} still matches a currently-{@code HELD} slot — see {@code SlotRepository.markBooked}'s Javadoc for why. */
+    @Modifying(clearAutomatically = true)
+    @Query(
+            value = "UPDATE slot SET status = 'BOOKED', held_until = NULL, version = version + 1 "
+                    + "WHERE id = :slotId AND hold_id = :holdId AND status = 'HELD'",
+            nativeQuery = true)
+    int markBooked(@Param("slotId") UUID slotId, @Param("holdId") UUID holdId);
 }

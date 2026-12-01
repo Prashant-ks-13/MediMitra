@@ -10,6 +10,7 @@ import com.medimitra.common.core.RandomIdGenerator;
 import com.medimitra.common.core.Region;
 import com.medimitra.common.core.SystemClockProvider;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.common.security.PaymentVerificationClient;
 import com.medimitra.scheduling.application.port.AppointmentRepository;
 import com.medimitra.scheduling.application.port.SlotRepository;
 import com.medimitra.scheduling.domain.Appointment;
@@ -34,7 +35,7 @@ class HoldExpiryJobTest {
     private BookingService bookingService(SlotRepository slotRepository, AppointmentRepository appointmentRepository) {
         return new BookingService(
                 slotRepository, appointmentRepository, mock(EventPublisher.class), clockProvider, new RandomIdGenerator(),
-                Duration.ofMinutes(10));
+                Duration.ofMinutes(10), mock(PaymentVerificationClient.class));
     }
 
     private Slot heldSlot(UUID slotId, UUID holdId) {

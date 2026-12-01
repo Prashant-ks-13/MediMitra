@@ -49,6 +49,11 @@ public class JpaSlotRepository implements SlotRepository {
     }
 
     @Override
+    public boolean markBooked(UUID slotId, UUID holdId) {
+        return jpaRepository.markBooked(slotId, holdId) == 1;
+    }
+
+    @Override
     public List<Slot> findExpiredHolds(Instant now) {
         return jpaRepository.findByStatusAndHeldUntilLessThan(SlotStatus.HELD.name(), now).stream().map(JpaSlotRepository::toDomain).toList();
     }

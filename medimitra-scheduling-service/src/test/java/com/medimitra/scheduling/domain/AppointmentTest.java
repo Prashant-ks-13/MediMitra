@@ -64,4 +64,20 @@ class AppointmentTest {
         assertTrue(expired.isExpired());
         assertFalse(expired.isPendingPayment());
     }
+
+    @Test
+    void confirmMovesToConfirmedAndKeepsTheOriginalHoldAndCreatedAt() {
+        Instant createdAt = Instant.parse("2026-01-05T09:00:00Z");
+        Instant confirmedAt = Instant.parse("2026-01-05T09:02:00Z");
+        Appointment appointment = Appointment.hold(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, createdAt);
+
+        Appointment confirmed = appointment.confirm(confirmedAt);
+
+        assertEquals(AppointmentStatus.CONFIRMED, confirmed.status());
+        assertNull(confirmed.cancelledReason());
+        assertEquals(createdAt, confirmed.createdAt());
+        assertEquals(confirmedAt, confirmed.updatedAt());
+        assertEquals(appointment.holdId(), confirmed.holdId());
+    }
 }

@@ -117,4 +117,12 @@ public class MediMitraSecurityAutoConfiguration {
         MediMitraSecurityProperties.PatientDirectory config = properties.getPatientDirectory();
         return new RestPatientOwnershipClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
     }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public PaymentVerificationClient paymentVerificationClient(
+            RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, MediMitraSecurityProperties properties) {
+        MediMitraSecurityProperties.PaymentVerification config = properties.getPaymentVerification();
+        return new RestPaymentVerificationClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
+    }
 }

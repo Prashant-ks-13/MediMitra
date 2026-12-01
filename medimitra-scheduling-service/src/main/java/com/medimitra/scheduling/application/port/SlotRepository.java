@@ -8,8 +8,7 @@ import java.util.UUID;
 
 /**
  * Port the application layer depends on; {@code infrastructure.persistence} provides the JPA
- * adapter. {@code markBooked} (README section 11.9's {@code <<port>>} {@code SlotRepository}) is
- * not added here — it belongs to the CONFIRMED transition, which is deferred until Payment exists.
+ * adapter.
  */
 public interface SlotRepository {
     List<Slot> findByDoctorIdAndTimeRange(UUID doctorId, Instant from, Instant to);
@@ -26,4 +25,12 @@ public interface SlotRepository {
 
     /** Slots still {@code HELD} whose {@code heldUntil} has passed — what the hold-expiry job works through. */
     List<Slot> findExpiredHolds(Instant now);
+
+    /**
+     * README section 10.5's {@code CONFIRMED, slot BOOKED} — atomic, like {@link #tryHold}: only
+     * the caller still holding {@code holdId} on a {@code HELD} slot can move it to {@code BOOKED}.
+     * Returns {@code false} if the hold expired (and was re-claimed or released) in the time it took
+     * Payment to verify the capture.
+     */
+    boolean markBooked(UUID slotId, UUID holdId);
 }

@@ -19,4 +19,8 @@ public final class SchedulingErrorCodes {
     public static final ErrorCode ALREADY_CANCELLED = new ErrorCode("MM-SCH-409-ALREADY_CANCELLED");
     /** Thrown when a caller tries to cancel an appointment whose hold already timed out (README section 12.2's {@code EXPIRED}). */
     public static final ErrorCode HOLD_EXPIRED = new ErrorCode("MM-SCH-409-HOLD_EXPIRED");
+    /** Thrown when {@code BookingService.confirm}'s synchronous check with Payment finds no real captured payment for this booking. */
+    public static final ErrorCode PAYMENT_NOT_VERIFIED = new ErrorCode("MM-SCH-409-PAYMENT_NOT_VERIFIED");
+    /** Thrown when {@code confirm} is called on an appointment that isn't (or no longer is) {@code PENDING_PAYMENT}. */
+    public static final ErrorCode NOT_PENDING_PAYMENT = new ErrorCode("MM-SCH-409-NOT_PENDING_PAYMENT");
 }
