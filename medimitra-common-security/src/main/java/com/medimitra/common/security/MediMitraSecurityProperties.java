@@ -18,6 +18,7 @@ public class MediMitraSecurityProperties {
     private final Consent consent = new Consent();
     private final UserDirectory userDirectory = new UserDirectory();
     private final PatientDirectory patientDirectory = new PatientDirectory();
+    private final PaymentVerification paymentVerification = new PaymentVerification();
 
     public String getIssuer() {
         return issuer;
@@ -89,6 +90,10 @@ public class MediMitraSecurityProperties {
 
     public PatientDirectory getPatientDirectory() {
         return patientDirectory;
+    }
+
+    public PaymentVerification getPaymentVerification() {
+        return paymentVerification;
     }
 
     /** Client-credentials settings this service uses to call other services (section 8.5). */
@@ -168,6 +173,28 @@ public class MediMitraSecurityProperties {
 
     /** Where to reach Patient Profile for {@code /patients/{id}/owner}, and the audience to request a service token for. */
     public static class PatientDirectory {
+        private String baseUrl;
+        private String audience;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+    }
+
+    /** Where to reach Payment for {@code /payments/{id}}, and the audience to request a service token for. */
+    public static class PaymentVerification {
         private String baseUrl;
         private String audience;
 
