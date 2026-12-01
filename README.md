@@ -326,7 +326,7 @@ The platform has 16 services grouped into five domains plus one cross-cutting co
 | 8 | Provider Directory | Doctors, specialties, clinics, labs, lab test catalogue, prices, verification status, search | PostgreSQL + Elasticsearch | `/doctors?specialty=&city=`, `/labs`, `/lab-tests` | `provider.verified` |
 | 9 | Scheduling | Doctor availability templates, slot generation, slot holds, appointment booking, reschedule, cancel, check-in | PostgreSQL + Redis (slot locks) | `/doctors/{id}/slots`, `/appointments`, `/appointments/{id}/check-in` | `appointment.booked`, `appointment.checked_in`, `appointment.completed`, `appointment.cancelled` |
 | 10 | Lab Order | Lab test booking, home or walk-in collection, sample tracking, result publishing | PostgreSQL | `/lab-orders`, `/lab-orders/{id}/sample`, `/lab-orders/{id}/results` | `lab_order.booked`, `lab_result.published` |
-| 11 | Payment | Region-aware payment strategies (Razorpay/UPI, Stripe, Adyen), idempotent payment intents, refund engine, ledger, reconciliation (section 10) | PostgreSQL | `/payments`, `/payments/{id}/refund`, webhook | `payment.succeeded`, `payment.failed` |
+| 11 | Payment | Region-aware payment strategies (Razorpay/UPI, Stripe, Adyen), idempotent payment intents, refund engine, ledger, reconciliation (section 10) | PostgreSQL | `/payments`, `/payments/{id}/refund`, webhook | `payment.succeeded`, `payment.failed`, `refund.succeeded` |
 | 12 | Notification | Email, SMS, WhatsApp, push; templates; user preferences; reminders | PostgreSQL + Redis | internal only | none (consumer) |
 | 13 | AI Insights | Background analysis agent: trends, abnormal flags, specialist suggestions, periodic progress reports and charts | PostgreSQL + vector store (pgvector) | `/insights/{patientId}`, `/reports/{patientId}?period=6m` | `insight.generated`, `alert.raised` |
 | 14 | AI Assistant | Conversational agent for patients, caregivers and doctors; calls platform APIs as tools on the user's behalf | PostgreSQL (conversations) + Redis | `/assistant/chat` (SSE streaming) | `assistant.action_taken` |
@@ -347,6 +347,7 @@ The platform has 16 services grouped into five domains plus one cross-cutting co
 | `insight.generated` / `alert.raised` | AI Insights | Notification | Notify patient and caregivers |
 | `payment.succeeded` | Payment | Booking Saga Orchestrator | Resume the saga and confirm the booking via Scheduling/Lab Order's own API |
 | `payment.failed` | Payment | Booking Saga Orchestrator | Resume the saga, release the held slot, notify the user |
+| `refund.succeeded` | Payment | Notification | Tell the patient their refund completed |
 | `*.*` (all domain events) | All | Audit | Audit trail |
 
 Every consumer is idempotent (event id dedupe table). Failed messages go to retry topics with backoff, then a dead-letter topic with alerting.

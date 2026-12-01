@@ -2,6 +2,7 @@ package com.medimitra.payment.application;
 
 import com.medimitra.common.core.Region;
 import com.medimitra.payment.application.port.PaymentProcessor;
+import com.medimitra.payment.application.port.RefundProcessor;
 import com.medimitra.payment.domain.PaymentMethod;
 import com.medimitra.payment.domain.ProviderType;
 import java.util.List;
@@ -27,5 +28,22 @@ public class PaymentProcessorFactory {
             throw new IllegalStateException("no PaymentProcessor bean registered for provider " + type);
         }
         return new ResilientPaymentProcessor(processor);
+    }
+
+    /**
+     * README section 10.7: refunds always go back through the same provider the payment was
+     * captured by — not re-resolved by region/method. Not wrapped in {@link ResilientPaymentProcessor}
+     * — that decorator only implements {@link PaymentProcessor}, matching the README's own factory
+     * snippet, which decorates payment-intent calls only.
+     */
+    public RefundProcessor refundProcessorFor(ProviderType provider) {
+        PaymentProcessor processor = processors.get(provider);
+        if (processor == null) {
+            throw new IllegalStateException("no PaymentProcessor bean registered for provider " + provider);
+        }
+        if (!(processor instanceof RefundProcessor refundProcessor)) {
+            throw new IllegalStateException("provider " + provider + " does not support refunds");
+        }
+        return refundProcessor;
     }
 }
