@@ -3,6 +3,7 @@ package com.medimitra.scheduling.config;
 import com.medimitra.common.core.ClockProvider;
 import com.medimitra.common.core.IdGenerator;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.common.security.PaymentVerificationClient;
 import com.medimitra.scheduling.application.AvailabilityService;
 import com.medimitra.scheduling.application.BookingService;
 import com.medimitra.scheduling.application.HoldExpiryJob;
@@ -44,10 +45,11 @@ public class SchedulingConfiguration {
             EventPublisher eventPublisher,
             ClockProvider clockProvider,
             IdGenerator idGenerator,
-            SchedulingBookingProperties bookingProperties) {
+            SchedulingBookingProperties bookingProperties,
+            PaymentVerificationClient paymentVerificationClient) {
         return new BookingService(
                 slotRepository, appointmentRepository, eventPublisher, clockProvider, idGenerator,
-                Duration.ofSeconds(bookingProperties.getHoldTtlSeconds()));
+                Duration.ofSeconds(bookingProperties.getHoldTtlSeconds()), paymentVerificationClient);
     }
 
     @Bean

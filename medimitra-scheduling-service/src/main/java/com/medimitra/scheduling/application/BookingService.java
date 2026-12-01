@@ -7,10 +7,12 @@ import com.medimitra.common.core.IdGenerator;
 import com.medimitra.common.core.Region;
 import com.medimitra.common.core.exception.ConsentRequiredException;
 import com.medimitra.common.core.exception.InvalidStateTransitionException;
+import com.medimitra.common.core.exception.ConflictException;
 import com.medimitra.common.core.exception.ResourceNotFoundException;
 import com.medimitra.common.core.exception.SlotUnavailableException;
 import com.medimitra.common.messaging.EventEnvelope;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.common.security.PaymentVerificationClient;
 import com.medimitra.common.security.RequiresConsent;
 import com.medimitra.scheduling.SchedulingErrorCodes;
 import com.medimitra.scheduling.application.port.AppointmentRepository;
@@ -40,6 +42,7 @@ public class BookingService {
     private final ClockProvider clockProvider;
     private final IdGenerator idGenerator;
     private final Duration holdTtl;
+    private final PaymentVerificationClient paymentVerificationClient;
 
     public BookingService(
             SlotRepository slotRepository,
@@ -47,13 +50,15 @@ public class BookingService {
             EventPublisher eventPublisher,
             ClockProvider clockProvider,
             IdGenerator idGenerator,
-            Duration holdTtl) {
+            Duration holdTtl,
+            PaymentVerificationClient paymentVerificationClient) {
         this.slotRepository = slotRepository;
         this.appointmentRepository = appointmentRepository;
         this.eventPublisher = eventPublisher;
         this.clockProvider = clockProvider;
         this.idGenerator = idGenerator;
         this.holdTtl = holdTtl;
+        this.paymentVerificationClient = paymentVerificationClient;
     }
 
     @RequiresConsent(action = "BOOK_ON_BEHALF", patientIdParam = "patientId")
@@ -113,6 +118,35 @@ public class BookingService {
                 .payload(new AppointmentCancelledV1(appointmentId, requestingUserId, reason, now))
                 .build());
         return cancelled;
+    }
+
+    /**
+     * README section 10.5's {@code confirm(appointmentId, paymentId)} — called by the booking saga
+     * orchestrator after it observes {@code payment.succeeded}, never trusted on the caller's token
+     * alone: a real synchronous check against Payment that this {@code paymentId} is actually
+     * {@code CAPTURED} and tied to this exact booking is required first, since this transition is
+     * what lets a booking stand as paid. {@code markBooked} is attempted only after that check
+     * passes, and can still fail if the hold expired (and was re-claimed or released) while the
+     * check was in flight — see README section 10.5's {@code hold expired and slot taken} branch.
+     */
+    @Transactional
+    public Appointment confirm(UUID appointmentId, UUID paymentId) {
+        Appointment appointment = appointmentRepository
+                .findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no appointment " + appointmentId));
+        if (!appointment.isPendingPayment()) {
+            throw new InvalidStateTransitionException(
+                    SchedulingErrorCodes.NOT_PENDING_PAYMENT, "appointment " + appointmentId + " is not pending payment");
+        }
+        if (!paymentVerificationClient.isCaptured(paymentId, appointmentId)) {
+            throw new ConflictException(SchedulingErrorCodes.PAYMENT_NOT_VERIFIED, "payment " + paymentId + " is not a verified capture for appointment " + appointmentId);
+        }
+        if (!slotRepository.markBooked(appointment.slotId(), appointment.holdId())) {
+            throw new SlotUnavailableException(SchedulingErrorCodes.SLOT_TAKEN, "slot " + appointment.slotId() + "'s hold expired before payment was verified");
+        }
+        Appointment confirmed = appointment.confirm(clockProvider.now());
+        appointmentRepository.save(confirmed);
+        return confirmed;
     }
 
     /**

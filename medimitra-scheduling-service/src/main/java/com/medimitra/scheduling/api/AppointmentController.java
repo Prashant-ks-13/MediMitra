@@ -42,6 +42,13 @@ public class AppointmentController {
         return AppointmentResponse.from(cancelled);
     }
 
+    /** Called by the booking saga orchestrator, not the patient — no {@code @RequiresConsent} here, the payment-verification check inside {@link BookingService#confirm} is the real guard. */
+    @PostMapping("/{id}/confirm")
+    public AppointmentResponse confirm(@PathVariable UUID id, @Valid @RequestBody ConfirmAppointmentRequest request) {
+        Appointment confirmed = service.confirm(id, request.paymentId());
+        return AppointmentResponse.from(confirmed);
+    }
+
     private static AuthenticatedPrincipal currentPrincipal() {
         return (AuthenticatedPrincipal) SecurityContextHolder.getContext().getAuthentication();
     }
