@@ -16,6 +16,7 @@ import com.medimitra.common.core.SystemClockProvider;
 import com.medimitra.common.core.exception.ConflictException;
 import com.medimitra.common.core.exception.ResourceNotFoundException;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.payment.application.port.LedgerRepository;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.ProviderRefundRef;
@@ -60,7 +61,8 @@ class RefundServiceTest {
         PaymentProcessorFactory factory = new PaymentProcessorFactory(java.util.List.of(processor), new PaymentRoutingConfig(Map.of()));
         RefundPolicyResolver resolver = new RefundPolicyResolver(
                 Map.of(RefundReason.PROVIDER_CANCELLED, new ProviderCancelledPolicy(), RefundReason.NO_SHOW, new NoShowPolicy()));
-        return new RefundService(refunds, payments, resolver, factory, eventPublisher, clockProvider, new RandomIdGenerator());
+        LedgerService ledgerService = new LedgerService(mock(LedgerRepository.class), clockProvider, new RandomIdGenerator());
+        return new RefundService(refunds, payments, resolver, factory, ledgerService, eventPublisher, clockProvider, new RandomIdGenerator());
     }
 
     private Payment capturedPayment() {

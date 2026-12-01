@@ -17,6 +17,7 @@ import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.VerifiedWebhookEvent;
 import com.medimitra.payment.domain.BookingRef;
+import com.medimitra.payment.domain.LedgerAccounts;
 import com.medimitra.payment.domain.Payment;
 import com.medimitra.payment.domain.PaymentMethod;
 import java.time.Instant;
@@ -37,15 +38,17 @@ public class PaymentService {
 
     private final PaymentRepository repository;
     private final PaymentProcessorFactory factory;
+    private final LedgerService ledgerService;
     private final EventPublisher eventPublisher;
     private final ClockProvider clockProvider;
     private final IdGenerator idGenerator;
 
     public PaymentService(
-            PaymentRepository repository, PaymentProcessorFactory factory, EventPublisher eventPublisher, ClockProvider clockProvider,
-            IdGenerator idGenerator) {
+            PaymentRepository repository, PaymentProcessorFactory factory, LedgerService ledgerService, EventPublisher eventPublisher,
+            ClockProvider clockProvider, IdGenerator idGenerator) {
         this.repository = repository;
         this.factory = factory;
+        this.ledgerService = ledgerService;
         this.eventPublisher = eventPublisher;
         this.clockProvider = clockProvider;
         this.idGenerator = idGenerator;
@@ -96,6 +99,9 @@ public class PaymentService {
             case SUCCEEDED -> {
                 Payment captured = payment.capture(event.amountMinor(), now);
                 repository.save(captured);
+                ledgerService.record(new LedgerTransaction(
+                        LedgerAccounts.providerClearing(captured.provider()), LedgerAccounts.PATIENT_RECEIVABLES, captured.capturedMinor(),
+                        captured.amount().currency(), captured.id(), "PAYMENT_CAPTURE"));
                 eventPublisher.publish(EventEnvelope.<PaymentSucceededV1>builder()
                         .eventId(idGenerator.newId())
                         .eventType("succeeded")
