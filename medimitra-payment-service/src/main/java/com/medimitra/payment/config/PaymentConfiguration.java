@@ -4,12 +4,14 @@ import com.medimitra.common.core.ClockProvider;
 import com.medimitra.common.core.IdGenerator;
 import com.medimitra.common.core.Region;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.payment.application.LedgerService;
 import com.medimitra.payment.application.PaymentProcessorFactory;
 import com.medimitra.payment.application.PaymentRoutingConfig;
 import com.medimitra.payment.application.PaymentService;
 import com.medimitra.payment.application.RefundService;
 import com.medimitra.payment.application.WebhookService;
 import com.medimitra.payment.application.WebhookVerifierRegistry;
+import com.medimitra.payment.application.port.LedgerRepository;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.ProcessedWebhookRepository;
@@ -75,10 +77,15 @@ public class PaymentConfiguration {
     }
 
     @Bean
+    public LedgerService ledgerService(LedgerRepository repository, ClockProvider clockProvider, IdGenerator idGenerator) {
+        return new LedgerService(repository, clockProvider, idGenerator);
+    }
+
+    @Bean
     public PaymentService paymentService(
-            PaymentRepository repository, PaymentProcessorFactory factory, EventPublisher eventPublisher, ClockProvider clockProvider,
-            IdGenerator idGenerator) {
-        return new PaymentService(repository, factory, eventPublisher, clockProvider, idGenerator);
+            PaymentRepository repository, PaymentProcessorFactory factory, LedgerService ledgerService, EventPublisher eventPublisher,
+            ClockProvider clockProvider, IdGenerator idGenerator) {
+        return new PaymentService(repository, factory, ledgerService, eventPublisher, clockProvider, idGenerator);
     }
 
     @Bean
@@ -106,7 +113,7 @@ public class PaymentConfiguration {
     @Bean
     public RefundService refundService(
             RefundRepository refunds, PaymentRepository payments, RefundPolicyResolver policies, PaymentProcessorFactory factory,
-            EventPublisher eventPublisher, ClockProvider clockProvider, IdGenerator idGenerator) {
-        return new RefundService(refunds, payments, policies, factory, eventPublisher, clockProvider, idGenerator);
+            LedgerService ledgerService, EventPublisher eventPublisher, ClockProvider clockProvider, IdGenerator idGenerator) {
+        return new RefundService(refunds, payments, policies, factory, ledgerService, eventPublisher, clockProvider, idGenerator);
     }
 }

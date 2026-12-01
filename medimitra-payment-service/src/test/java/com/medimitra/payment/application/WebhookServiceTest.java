@@ -12,6 +12,7 @@ import com.medimitra.common.core.RandomIdGenerator;
 import com.medimitra.common.core.Region;
 import com.medimitra.common.core.SystemClockProvider;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.payment.application.port.LedgerRepository;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.ProcessedWebhookRepository;
@@ -42,7 +43,8 @@ class WebhookServiceTest {
         PaymentProcessor processor = mock(PaymentProcessor.class);
         when(processor.provider()).thenReturn(ProviderType.RAZORPAY);
         PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(processor), new PaymentRoutingConfig(Map.of(Region.IN, ProviderType.RAZORPAY)));
-        return new PaymentService(repository, factory, mock(EventPublisher.class), clockProvider, new RandomIdGenerator());
+        LedgerService ledgerService = new LedgerService(mock(LedgerRepository.class), clockProvider, new RandomIdGenerator());
+        return new PaymentService(repository, factory, ledgerService, mock(EventPublisher.class), clockProvider, new RandomIdGenerator());
     }
 
     @Test

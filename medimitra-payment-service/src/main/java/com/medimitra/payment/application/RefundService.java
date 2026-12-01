@@ -17,6 +17,7 @@ import com.medimitra.payment.application.port.RefundRepository;
 import com.medimitra.payment.application.port.RefundRequest;
 import com.medimitra.payment.application.port.RefundResult;
 import com.medimitra.payment.domain.CancellationContext;
+import com.medimitra.payment.domain.LedgerAccounts;
 import com.medimitra.payment.domain.Payment;
 import com.medimitra.payment.domain.PaymentStatus;
 import com.medimitra.payment.domain.Refund;
@@ -40,17 +41,19 @@ public class RefundService {
     private final PaymentRepository payments;
     private final RefundPolicyResolver policies;
     private final PaymentProcessorFactory factory;
+    private final LedgerService ledgerService;
     private final EventPublisher eventPublisher;
     private final ClockProvider clockProvider;
     private final IdGenerator idGenerator;
 
     public RefundService(
             RefundRepository refunds, PaymentRepository payments, RefundPolicyResolver policies, PaymentProcessorFactory factory,
-            EventPublisher eventPublisher, ClockProvider clockProvider, IdGenerator idGenerator) {
+            LedgerService ledgerService, EventPublisher eventPublisher, ClockProvider clockProvider, IdGenerator idGenerator) {
         this.refunds = refunds;
         this.payments = payments;
         this.policies = policies;
         this.factory = factory;
+        this.ledgerService = ledgerService;
         this.eventPublisher = eventPublisher;
         this.clockProvider = clockProvider;
         this.idGenerator = idGenerator;
@@ -107,6 +110,9 @@ public class RefundService {
         Refund succeeded = refund.succeed(providerRef.providerRefundId(), now);
         refunds.save(succeeded);
         payments.save(payment.applyRefund(succeeded.amountMinor(), now));
+        ledgerService.record(new LedgerTransaction(
+                LedgerAccounts.PATIENT_RECEIVABLES, LedgerAccounts.providerClearing(payment.provider()), succeeded.amountMinor(),
+                payment.amount().currency(), succeeded.id(), "REFUND"));
         eventPublisher.publish(EventEnvelope.<RefundSucceededV1>builder()
                 .eventId(idGenerator.newId())
                 .eventType("succeeded")

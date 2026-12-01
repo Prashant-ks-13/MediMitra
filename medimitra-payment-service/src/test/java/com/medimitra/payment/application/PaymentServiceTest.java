@@ -18,6 +18,7 @@ import com.medimitra.common.core.exception.ConflictException;
 import com.medimitra.common.core.exception.ResourceNotFoundException;
 import com.medimitra.common.messaging.EventEnvelope;
 import com.medimitra.common.messaging.EventPublisher;
+import com.medimitra.payment.application.port.LedgerRepository;
 import com.medimitra.payment.application.port.PaymentIntentRequest;
 import com.medimitra.payment.application.port.PaymentIntentResult;
 import com.medimitra.payment.application.port.PaymentProcessor;
@@ -51,8 +52,13 @@ class PaymentServiceTest {
                 java.util.List.of(processor), new PaymentRoutingConfig(java.util.Map.of(Region.IN, processor.provider())));
     }
 
+    /** {@link LedgerService} isn't mocked — see Scheduling's {@code HoldExpiryJobTest} Javadoc for why; a real instance wired with a mocked repository is used instead. */
+    private LedgerService ledgerService() {
+        return new LedgerService(mock(LedgerRepository.class), clockProvider, new RandomIdGenerator());
+    }
+
     private PaymentService service(PaymentRepository repository, PaymentProcessor processor, EventPublisher eventPublisher) {
-        return new PaymentService(repository, factoryReturning(processor), eventPublisher, clockProvider, new RandomIdGenerator());
+        return new PaymentService(repository, factoryReturning(processor), ledgerService(), eventPublisher, clockProvider, new RandomIdGenerator());
     }
 
     @Test
