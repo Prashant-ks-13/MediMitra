@@ -3,6 +3,8 @@ package com.medimitra.payment.infrastructure.persistence;
 import com.medimitra.payment.application.port.RefundRepository;
 import com.medimitra.payment.domain.Refund;
 import com.medimitra.payment.domain.RefundStatus;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -28,6 +30,15 @@ public class JpaRefundRepository implements RefundRepository {
     @Override
     public boolean existsByPaymentIdAndReasonRef(UUID paymentId, String reasonRef) {
         return jpaRepository.existsByPaymentIdAndReasonRef(paymentId, reasonRef);
+    }
+
+    @Override
+    public List<Refund> findStaleSubmitted(Instant updatedBefore) {
+        return jpaRepository
+                .findByStatusAndUpdatedAtBefore(RefundStatus.SUBMITTED.name(), updatedBefore)
+                .stream()
+                .map(JpaRefundRepository::toDomain)
+                .toList();
     }
 
     @Override

@@ -51,6 +51,16 @@ public record Refund(
         return withStatus(RefundStatus.SUBMITTED, now);
     }
 
+    /**
+     * Records the provider's own reference for this refund without changing status — the provider
+     * hands one back as soon as the refund call is accepted, before it actually settles. Without
+     * this, {@code ReconciliationJob} would have nothing to poll {@code fetchRefundStatus} with
+     * for a refund still sitting in {@code SUBMITTED}.
+     */
+    public Refund withProviderRefundId(String providerRefundId, Instant now) {
+        return new Refund(id, paymentId, reasonRef, amountMinor, status, providerRefundId, failureReason, attempts, version + 1, createdAt, now);
+    }
+
     /** README section 10.8: {@code SUBMITTED --> SUCCEEDED}. */
     public Refund succeed(String providerRefundId, Instant now) {
         return new Refund(

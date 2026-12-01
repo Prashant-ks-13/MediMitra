@@ -74,4 +74,32 @@ class JpaRefundRepositoryTest {
 
         assertFalse(repository.findById(UUID.randomUUID()).isPresent());
     }
+
+    @Test
+    void findStaleSubmittedReturnsOnlySubmittedUpdatedBeforeTheThreshold() {
+        JpaRefundRepository repository = new JpaRefundRepository(jpaRepository);
+        Instant staleUpdatedAt = Instant.parse("2026-01-05T09:00:00Z");
+        Instant freshUpdatedAt = Instant.parse("2026-01-05T09:20:00Z");
+        Refund staleSubmitted = Refund
+                .request(UUID.randomUUID(), UUID.randomUUID(), "ref-1", 50000, staleUpdatedAt)
+                .approve(staleUpdatedAt)
+                .submit(staleUpdatedAt);
+        Refund freshSubmitted = Refund
+                .request(UUID.randomUUID(), UUID.randomUUID(), "ref-2", 50000, freshUpdatedAt)
+                .approve(freshUpdatedAt)
+                .submit(freshUpdatedAt);
+        Refund staleSucceeded = Refund
+                .request(UUID.randomUUID(), UUID.randomUUID(), "ref-3", 50000, staleUpdatedAt)
+                .approve(staleUpdatedAt)
+                .submit(staleUpdatedAt)
+                .succeed("rfnd_x", staleUpdatedAt);
+        repository.save(staleSubmitted);
+        repository.save(freshSubmitted);
+        repository.save(staleSucceeded);
+
+        java.util.List<Refund> found = repository.findStaleSubmitted(Instant.parse("2026-01-05T09:10:00Z"));
+
+        assertEquals(1, found.size());
+        assertEquals(staleSubmitted.id(), found.get(0).id());
+    }
 }

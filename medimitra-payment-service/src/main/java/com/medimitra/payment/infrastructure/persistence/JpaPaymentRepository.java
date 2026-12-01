@@ -8,6 +8,7 @@ import com.medimitra.payment.domain.BookingType;
 import com.medimitra.payment.domain.Payment;
 import com.medimitra.payment.domain.PaymentStatus;
 import com.medimitra.payment.domain.ProviderType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,6 +47,12 @@ public class JpaPaymentRepository implements PaymentRepository {
     @Override
     public Optional<Payment> findByProviderAndProviderPaymentId(ProviderType provider, String providerPaymentId) {
         return jpaRepository.findByProviderAndProviderPaymentId(provider.name(), providerPaymentId).map(JpaPaymentRepository::toDomain);
+    }
+
+    @Override
+    public List<Payment> findStalePending(Instant updatedBefore) {
+        List<String> statuses = List.of(PaymentStatus.PENDING.name(), PaymentStatus.AUTHORIZED.name());
+        return jpaRepository.findByStatusInAndUpdatedAtBefore(statuses, updatedBefore).stream().map(JpaPaymentRepository::toDomain).toList();
     }
 
     @Override

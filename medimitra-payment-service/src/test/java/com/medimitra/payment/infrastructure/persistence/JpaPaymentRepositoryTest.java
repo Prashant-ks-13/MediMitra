@@ -121,4 +121,29 @@ class JpaPaymentRepositoryTest {
         assertEquals(failed, found);
         assertEquals("card_declined", found.failureReason());
     }
+
+    @Test
+    void findStalePendingReturnsOnlyPendingOrAuthorizedUpdatedBeforeTheThreshold() {
+        JpaPaymentRepository repository = new JpaPaymentRepository(jpaRepository);
+        Instant staleUpdatedAt = Instant.parse("2026-01-05T09:00:00Z");
+        Instant freshUpdatedAt = Instant.parse("2026-01-05T09:20:00Z");
+        Payment stalePending = Payment
+                .create(UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"), ProviderType.RAZORPAY, Region.IN, staleUpdatedAt)
+                .markPending("order_stale", staleUpdatedAt);
+        Payment freshPending = Payment
+                .create(UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"), ProviderType.RAZORPAY, Region.IN, freshUpdatedAt)
+                .markPending("order_fresh", freshUpdatedAt);
+        Payment staleCaptured = Payment
+                .create(UUID.randomUUID(), new BookingRef(BookingType.APPOINTMENT, UUID.randomUUID()), new Money(50000, "INR"), ProviderType.RAZORPAY, Region.IN, staleUpdatedAt)
+                .markPending("order_captured", staleUpdatedAt)
+                .capture(50000, staleUpdatedAt);
+        repository.save(stalePending);
+        repository.save(freshPending);
+        repository.save(staleCaptured);
+
+        java.util.List<Payment> found = repository.findStalePending(Instant.parse("2026-01-05T09:10:00Z"));
+
+        assertEquals(1, found.size());
+        assertEquals(stalePending.id(), found.get(0).id());
+    }
 }

@@ -22,10 +22,14 @@ public class PaymentProcessorFactory {
     }
 
     public PaymentProcessor forContext(Region region, PaymentMethod method) {
-        ProviderType type = routing.providerFor(region, method);
-        PaymentProcessor processor = processors.get(type);
+        return processorFor(routing.providerFor(region, method));
+    }
+
+    /** README section 10.9: {@code ReconciliationJob} already knows which provider a stuck payment is with — no need to re-resolve by region/method. */
+    public PaymentProcessor processorFor(ProviderType provider) {
+        PaymentProcessor processor = processors.get(provider);
         if (processor == null) {
-            throw new IllegalStateException("no PaymentProcessor bean registered for provider " + type);
+            throw new IllegalStateException("no PaymentProcessor bean registered for provider " + provider);
         }
         return new ResilientPaymentProcessor(processor);
     }

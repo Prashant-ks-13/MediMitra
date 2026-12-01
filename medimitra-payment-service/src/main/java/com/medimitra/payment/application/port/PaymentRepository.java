@@ -3,6 +3,8 @@ package com.medimitra.payment.application.port;
 import com.medimitra.payment.domain.BookingType;
 import com.medimitra.payment.domain.Payment;
 import com.medimitra.payment.domain.ProviderType;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,6 +18,9 @@ public interface PaymentRepository {
 
     /** Used by webhook processing to find which of our payments a provider's event is about. */
     Optional<Payment> findByProviderAndProviderPaymentId(ProviderType provider, String providerPaymentId);
+
+    /** README section 10.9: payments stuck {@code PENDING}/{@code AUTHORIZED} since before {@code updatedBefore} — what {@code ReconciliationJob} re-queries the provider for. */
+    List<Payment> findStalePending(Instant updatedBefore);
 
     void save(Payment payment);
 }
