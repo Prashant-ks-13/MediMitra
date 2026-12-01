@@ -1,5 +1,7 @@
 package com.medimitra.payment.infrastructure.persistence;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -7,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface RefundJpaRepository extends JpaRepository<RefundJpaEntity, UUID> {
 
     boolean existsByPaymentIdAndReasonRef(UUID paymentId, String reasonRef);
+
+    List<RefundJpaEntity> findByStatusAndUpdatedAtBefore(String status, Instant updatedBefore);
 }

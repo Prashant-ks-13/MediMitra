@@ -15,6 +15,8 @@ import com.medimitra.payment.application.port.PaymentIntentRequest;
 import com.medimitra.payment.application.port.PaymentIntentResult;
 import com.medimitra.payment.application.port.PaymentProcessor;
 import com.medimitra.payment.application.port.PaymentRepository;
+import com.medimitra.payment.application.port.ProviderPaymentRef;
+import com.medimitra.payment.application.port.ProviderPaymentStatus;
 import com.medimitra.payment.application.port.VerifiedWebhookEvent;
 import com.medimitra.payment.domain.BookingRef;
 import com.medimitra.payment.domain.LedgerAccounts;
@@ -89,15 +91,37 @@ public class PaymentService {
         if (maybePayment.isEmpty()) {
             return;
         }
-        Payment payment = maybePayment.get();
+        applyStatus(maybePayment.get(), event.status(), event.amountMinor(), event.eventType());
+    }
+
+    /**
+     * README section 10.9: {@code ReconciliationJob.syncPending()} re-queries the provider for a
+     * payment stuck in {@code PENDING}/{@code AUTHORIZED} past the staleness threshold, and
+     * applies whatever it finds — same transition logic as a webhook, just polled instead of
+     * pushed. Unlike a webhook, a status poll carries no captured amount, so the full
+     * {@code payment.amount()} is assumed captured — a documented simplification (no partial
+     * capture support exists anywhere in this service yet).
+     */
+    @Transactional
+    public void reconcileStatus(UUID paymentId) {
+        Payment payment = repository.findById(paymentId).orElse(null);
+        if (payment == null || payment.isTerminal()) {
+            return;
+        }
+        PaymentProcessor processor = factory.processorFor(payment.provider());
+        ProviderPaymentStatus status = processor.fetchStatus(new ProviderPaymentRef(payment.provider(), payment.providerPaymentId()));
+        applyStatus(payment, status, payment.amount().amountMinor(), "provider reports declined (reconciliation)");
+    }
+
+    private void applyStatus(Payment payment, ProviderPaymentStatus status, long amountMinor, String failureReason) {
         if (payment.isTerminal()) {
             return;
         }
         Instant now = clockProvider.now();
-        switch (event.status()) {
+        switch (status) {
             case PENDING -> repository.save(payment.authorize(now));
             case SUCCEEDED -> {
-                Payment captured = payment.capture(event.amountMinor(), now);
+                Payment captured = payment.capture(amountMinor, now);
                 repository.save(captured);
                 ledgerService.record(new LedgerTransaction(
                         LedgerAccounts.providerClearing(captured.provider()), LedgerAccounts.PATIENT_RECEIVABLES, captured.capturedMinor(),
@@ -116,7 +140,7 @@ public class PaymentService {
                         .build());
             }
             case FAILED -> {
-                Payment failed = payment.fail(event.eventType(), now);
+                Payment failed = payment.fail(failureReason, now);
                 repository.save(failed);
                 eventPublisher.publish(EventEnvelope.<PaymentFailedV1>builder()
                         .eventId(idGenerator.newId())
@@ -131,7 +155,7 @@ public class PaymentService {
                         .build());
             }
             case CREATED -> {
-                // A webhook never reports CREATED — that's our own pre-provider-call state. Nothing to do.
+                // Never reported by a webhook or the provider's own status — that's our own pre-provider-call state. Nothing to do.
             }
         }
     }

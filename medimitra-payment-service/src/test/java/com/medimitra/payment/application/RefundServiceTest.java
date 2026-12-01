@@ -133,6 +133,85 @@ class RefundServiceTest {
     }
 
     @Test
+    void requestRefundAcknowledgesTheProviderRefundIdWhenStillSubmitted() {
+        Payment payment = capturedPayment();
+        PaymentRepository paymentRepository = mock(PaymentRepository.class);
+        when(paymentRepository.findById(payment.id())).thenReturn(Optional.of(payment));
+        RefundRepository refundRepository = mock(RefundRepository.class);
+        PaymentProcessor processor = refundCapableProcessor();
+        when(((RefundProcessor) processor).refund(any())).thenReturn(
+                new RefundResult(new ProviderRefundRef(ProviderType.RAZORPAY, "rfnd_1"), ProviderRefundStatus.SUBMITTED));
+        RefundService service = service(refundRepository, paymentRepository, processor, mock(EventPublisher.class));
+
+        Refund refund = service.requestRefund(
+                payment.id(), RefundReason.PROVIDER_CANCELLED, "PROVIDER_CANCELLED:" + payment.id(), CancellationContext.EMPTY, Region.IN);
+
+        assertEquals(RefundStatus.SUBMITTED, refund.status());
+        assertEquals("rfnd_1", refund.providerRefundId());
+        verify(paymentRepository, never()).save(any());
+    }
+
+    private Refund submittedRefund(Payment payment, String providerRefundId) {
+        return Refund
+                .request(UUID.randomUUID(), payment.id(), "PROVIDER_CANCELLED:" + payment.id(), 50000, NOW.minusSeconds(60))
+                .approve(NOW.minusSeconds(50))
+                .submit(NOW.minusSeconds(40))
+                .withProviderRefundId(providerRefundId, NOW.minusSeconds(40));
+    }
+
+    @Test
+    void reconcileStatusSucceedsWhenTheProviderReportsSucceeded() {
+        Payment payment = capturedPayment();
+        Refund submitted = submittedRefund(payment, "rfnd_1");
+        RefundRepository refundRepository = mock(RefundRepository.class);
+        when(refundRepository.findById(submitted.id())).thenReturn(Optional.of(submitted));
+        PaymentRepository paymentRepository = mock(PaymentRepository.class);
+        when(paymentRepository.findById(payment.id())).thenReturn(Optional.of(payment));
+        PaymentProcessor processor = refundCapableProcessor();
+        when(((RefundProcessor) processor).fetchRefundStatus(new ProviderRefundRef(ProviderType.RAZORPAY, "rfnd_1")))
+                .thenReturn(ProviderRefundStatus.SUCCEEDED);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        RefundService service = service(refundRepository, paymentRepository, processor, eventPublisher);
+
+        service.reconcileStatus(submitted.id());
+
+        org.mockito.ArgumentCaptor<Refund> saved = org.mockito.ArgumentCaptor.forClass(Refund.class);
+        verify(refundRepository).save(saved.capture());
+        assertEquals(RefundStatus.SUCCEEDED, saved.getValue().status());
+        verify(eventPublisher).publish(any());
+    }
+
+    @Test
+    void reconcileStatusDoesNothingWhileStillSubmitted() {
+        Payment payment = capturedPayment();
+        Refund submitted = submittedRefund(payment, "rfnd_1");
+        RefundRepository refundRepository = mock(RefundRepository.class);
+        when(refundRepository.findById(submitted.id())).thenReturn(Optional.of(submitted));
+        PaymentRepository paymentRepository = mock(PaymentRepository.class);
+        when(paymentRepository.findById(payment.id())).thenReturn(Optional.of(payment));
+        PaymentProcessor processor = refundCapableProcessor();
+        when(((RefundProcessor) processor).fetchRefundStatus(new ProviderRefundRef(ProviderType.RAZORPAY, "rfnd_1")))
+                .thenReturn(ProviderRefundStatus.SUBMITTED);
+        RefundService service = service(refundRepository, paymentRepository, processor, mock(EventPublisher.class));
+
+        service.reconcileStatus(submitted.id());
+
+        verify(refundRepository, never()).save(any());
+    }
+
+    @Test
+    void reconcileStatusIsANoOpWhenNoSuchRefundExists() {
+        UUID refundId = UUID.randomUUID();
+        RefundRepository refundRepository = mock(RefundRepository.class);
+        when(refundRepository.findById(refundId)).thenReturn(Optional.empty());
+        RefundService service = service(refundRepository, mock(PaymentRepository.class), refundCapableProcessor(), mock(EventPublisher.class));
+
+        service.reconcileStatus(refundId);
+
+        verify(refundRepository, never()).save(any());
+    }
+
+    @Test
     void requestRefundRejectsWhenThePaymentIsNotCaptured() {
         Payment pending = Payment
                 .create(

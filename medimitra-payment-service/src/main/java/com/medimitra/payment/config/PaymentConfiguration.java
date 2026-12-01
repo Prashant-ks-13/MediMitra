@@ -8,6 +8,7 @@ import com.medimitra.payment.application.LedgerService;
 import com.medimitra.payment.application.PaymentProcessorFactory;
 import com.medimitra.payment.application.PaymentRoutingConfig;
 import com.medimitra.payment.application.PaymentService;
+import com.medimitra.payment.application.ReconciliationJob;
 import com.medimitra.payment.application.RefundService;
 import com.medimitra.payment.application.WebhookService;
 import com.medimitra.payment.application.WebhookVerifierRegistry;
@@ -27,6 +28,7 @@ import com.medimitra.payment.domain.TieredCancellationPolicy;
 import com.medimitra.payment.infrastructure.provider.adyen.AdyenAdapter;
 import com.medimitra.payment.infrastructure.provider.razorpay.RazorpayAdapter;
 import com.medimitra.payment.infrastructure.provider.stripe.StripeAdapter;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -37,7 +39,9 @@ import org.springframework.web.client.RestClient;
 
 /** {@code PaymentRepository} itself is not wired here — its JPA adapter is {@code @Repository}-annotated and self-registering (see its Javadoc). */
 @Configuration
-@EnableConfigurationProperties({PaymentRoutingProperties.class, RazorpayProperties.class, StripeProperties.class, AdyenProperties.class})
+@EnableConfigurationProperties({
+        PaymentRoutingProperties.class, RazorpayProperties.class, StripeProperties.class, AdyenProperties.class,
+        ReconciliationProperties.class})
 public class PaymentConfiguration {
 
     @Bean
@@ -115,5 +119,14 @@ public class PaymentConfiguration {
             RefundRepository refunds, PaymentRepository payments, RefundPolicyResolver policies, PaymentProcessorFactory factory,
             LedgerService ledgerService, EventPublisher eventPublisher, ClockProvider clockProvider, IdGenerator idGenerator) {
         return new RefundService(refunds, payments, policies, factory, ledgerService, eventPublisher, clockProvider, idGenerator);
+    }
+
+    @Bean
+    public ReconciliationJob reconciliationJob(
+            PaymentRepository payments, RefundRepository refunds, PaymentService paymentService, RefundService refundService,
+            ClockProvider clockProvider, ReconciliationProperties properties) {
+        return new ReconciliationJob(
+                payments, refunds, paymentService, refundService, clockProvider,
+                Duration.ofMinutes(properties.getStaleThresholdMinutes()));
     }
 }

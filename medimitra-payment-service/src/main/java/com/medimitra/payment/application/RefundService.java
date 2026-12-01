@@ -12,6 +12,7 @@ import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.payment.PaymentErrorCodes;
 import com.medimitra.payment.application.port.PaymentRepository;
 import com.medimitra.payment.application.port.ProviderRefundRef;
+import com.medimitra.payment.application.port.ProviderRefundStatus;
 import com.medimitra.payment.application.port.RefundProcessor;
 import com.medimitra.payment.application.port.RefundRepository;
 import com.medimitra.payment.application.port.RefundRequest;
@@ -96,7 +97,11 @@ public class RefundService {
     private Refund applyResult(Refund refund, Payment payment, RefundResult result, Region region) {
         Instant now = clockProvider.now();
         return switch (result.status()) {
-            case SUBMITTED -> refund;
+            case SUBMITTED -> {
+                Refund acknowledged = refund.withProviderRefundId(result.providerRef().providerRefundId(), now);
+                refunds.save(acknowledged);
+                yield acknowledged;
+            }
             case SUCCEEDED -> succeed(refund, payment, result.providerRef(), region, now);
             case FAILED -> {
                 Refund failed = refund.fail("provider declined", 5, now);
@@ -104,6 +109,33 @@ public class RefundService {
                 yield failed;
             }
         };
+    }
+
+    /**
+     * README section 10.9: {@code ReconciliationJob.syncPending()} re-queries the provider for a
+     * refund stuck {@code SUBMITTED} past the staleness threshold. No-op if either side of the
+     * refund can no longer be found, or the refund already reached a terminal state.
+     */
+    @Transactional
+    public void reconcileStatus(UUID refundId) {
+        Refund refund = refunds.findById(refundId).orElse(null);
+        if (refund == null || refund.isTerminal()) {
+            return;
+        }
+        Payment payment = payments.findById(refund.paymentId()).orElse(null);
+        if (payment == null) {
+            return;
+        }
+        RefundProcessor processor = factory.refundProcessorFor(payment.provider());
+        ProviderRefundStatus status = processor.fetchRefundStatus(new ProviderRefundRef(payment.provider(), refund.providerRefundId()));
+        Instant now = clockProvider.now();
+        switch (status) {
+            case SUBMITTED -> {
+                // still pending at the provider; nothing to change yet.
+            }
+            case SUCCEEDED -> succeed(refund, payment, new ProviderRefundRef(payment.provider(), refund.providerRefundId()), payment.region(), now);
+            case FAILED -> refunds.save(refund.fail("provider reports declined (reconciliation)", 5, now));
+        }
     }
 
     private Refund succeed(Refund refund, Payment payment, ProviderRefundRef providerRef, Region region, Instant now) {

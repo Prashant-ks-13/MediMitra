@@ -52,6 +52,9 @@ medimitra:
       api-key: changeme
       merchant-account: changeme
       hmac-key: changeme
+    reconciliation:
+      stale-threshold-minutes: 15
+      fixed-delay-ms: 900000
 
 management:
   endpoints:

@@ -48,6 +48,25 @@ class PaymentProcessorFactoryTest {
     }
 
     @Test
+    void processorForReturnsAResilientWrapperAroundThatProviderDirectly() {
+        PaymentProcessor razorpay = mock(PaymentProcessor.class);
+        when(razorpay.provider()).thenReturn(ProviderType.RAZORPAY);
+        PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(razorpay), new PaymentRoutingConfig(Map.of()));
+
+        PaymentProcessor resolved = factory.processorFor(ProviderType.RAZORPAY);
+
+        assertEquals(ProviderType.RAZORPAY, resolved.provider());
+        assertEquals(ResilientPaymentProcessor.class, resolved.getClass());
+    }
+
+    @Test
+    void processorForRejectsAProviderWithNoRegisteredBean() {
+        PaymentProcessorFactory factory = new PaymentProcessorFactory(List.of(), new PaymentRoutingConfig(Map.of()));
+
+        assertThrows(IllegalStateException.class, () -> factory.processorFor(ProviderType.RAZORPAY));
+    }
+
+    @Test
     void refundProcessorForReturnsTheUnwrappedAdapterForThatProvider() {
         PaymentProcessor razorpay = mock(
                 PaymentProcessor.class, org.mockito.Mockito.withSettings().extraInterfaces(RefundProcessor.class));

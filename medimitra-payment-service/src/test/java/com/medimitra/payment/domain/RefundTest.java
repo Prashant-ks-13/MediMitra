@@ -74,4 +74,14 @@ class RefundTest {
         assertEquals(RefundStatus.SUCCEEDED, resolved.status());
         assertTrue(resolved.isTerminal());
     }
+
+    @Test
+    void withProviderRefundIdRecordsTheReferenceWithoutChangingStatus() {
+        Refund submitted = requested().approve(NOW.plusSeconds(1)).submit(NOW.plusSeconds(2));
+
+        Refund acknowledged = submitted.withProviderRefundId("rfnd_abc", NOW.plusSeconds(3));
+
+        assertEquals(RefundStatus.SUBMITTED, acknowledged.status());
+        assertEquals("rfnd_abc", acknowledged.providerRefundId());
+    }
 }
