@@ -292,4 +292,55 @@ class BookingServiceTest {
         assertThrows(SlotUnavailableException.class, () -> service.confirm(appointmentId, paymentId));
         verify(appointmentRepository, org.mockito.Mockito.never()).save(any());
     }
+
+    @Test
+    void releaseForFailedPaymentReleasesTheSlotAndCancelsTheAppointment() {
+        UUID appointmentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        BookingService service = service(slotRepository, appointmentRepository, eventPublisher);
+
+        Appointment released = service.releaseForFailedPayment(appointmentId, "PAYMENT_FAILED");
+
+        assertEquals(com.medimitra.scheduling.domain.AppointmentStatus.CANCELLED, released.status());
+        verify(slotRepository).release(appointment.slotId(), appointment.holdId());
+        verify(appointmentRepository).save(released);
+        verify(eventPublisher).publish(any(EventEnvelope.class));
+    }
+
+    @Test
+    void releaseForFailedPaymentIsANoOpWhenTheAppointmentIsNoLongerPendingPayment() {
+        UUID appointmentId = UUID.randomUUID();
+        Appointment confirmed = Appointment
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                        NOW.minusSeconds(120))
+                .confirm(NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(confirmed));
+        SlotRepository slotRepository = mock(SlotRepository.class);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        BookingService service = service(slotRepository, appointmentRepository, eventPublisher);
+
+        Appointment result = service.releaseForFailedPayment(appointmentId, "PAYMENT_FAILED");
+
+        assertEquals(com.medimitra.scheduling.domain.AppointmentStatus.CONFIRMED, result.status());
+        verify(slotRepository, org.mockito.Mockito.never()).release(any(), any());
+        verify(appointmentRepository, org.mockito.Mockito.never()).save(any());
+        verify(eventPublisher, org.mockito.Mockito.never()).publish(any());
+    }
+
+    @Test
+    void releaseForFailedPaymentRejectsWhenNoSuchAppointmentExists() {
+        UUID appointmentId = UUID.randomUUID();
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.empty());
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        assertThrows(ResourceNotFoundException.class, () -> service.releaseForFailedPayment(appointmentId, "PAYMENT_FAILED"));
+    }
 }
