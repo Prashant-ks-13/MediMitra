@@ -47,6 +47,8 @@ medimitra:
       appointment-booked-group: medimitra-booking-saga-appointment-booked
       payment-succeeded: medimitra.in.payment.succeeded.v1
       payment-succeeded-group: medimitra-booking-saga-payment-succeeded
+      payment-failed: medimitra.in.payment.failed.v1
+      payment-failed-group: medimitra-booking-saga-payment-failed
 
 management:
   endpoints:

@@ -8,6 +8,8 @@ import com.medimitra.bookingsaga.infrastructure.client.RestPaymentClient;
 import com.medimitra.bookingsaga.infrastructure.client.RestSchedulingClient;
 import com.medimitra.bookingsaga.infrastructure.messaging.AppointmentBookedConsumer;
 import com.medimitra.bookingsaga.infrastructure.messaging.AppointmentBookedKafkaListener;
+import com.medimitra.bookingsaga.infrastructure.messaging.PaymentFailedConsumer;
+import com.medimitra.bookingsaga.infrastructure.messaging.PaymentFailedKafkaListener;
 import com.medimitra.bookingsaga.infrastructure.messaging.PaymentSucceededConsumer;
 import com.medimitra.bookingsaga.infrastructure.messaging.PaymentSucceededKafkaListener;
 import com.medimitra.common.core.ClockProvider;
@@ -75,5 +77,16 @@ public class BookingSagaConfiguration {
     @Bean
     public PaymentSucceededKafkaListener paymentSucceededKafkaListener(EventEnvelopeCodec codec, PaymentSucceededConsumer consumer) {
         return new PaymentSucceededKafkaListener(codec, consumer);
+    }
+
+    @Bean
+    public PaymentFailedConsumer paymentFailedConsumer(
+            ProcessedEventRepository processedEventRepository, ClockProvider clockProvider, BookingSagaOrchestrator orchestrator) {
+        return new PaymentFailedConsumer(processedEventRepository, clockProvider, orchestrator);
+    }
+
+    @Bean
+    public PaymentFailedKafkaListener paymentFailedKafkaListener(EventEnvelopeCodec codec, PaymentFailedConsumer consumer) {
+        return new PaymentFailedKafkaListener(codec, consumer);
     }
 }
