@@ -49,6 +49,18 @@ public class AppointmentController {
         return AppointmentResponse.from(confirmed);
     }
 
+    /**
+     * Called by the booking saga orchestrator on {@code payment.failed} to release the held slot
+     * immediately rather than waiting for {@code HoldExpiryJob}'s hold-TTL window — no
+     * {@code @RequiresConsent} here, same system-call shape as {@code confirm}.
+     */
+    @PostMapping("/{id}/payment-failed")
+    public AppointmentResponse releaseForFailedPayment(@PathVariable UUID id, @RequestBody(required = false) CancelAppointmentRequest request) {
+        String reason = request == null ? null : request.reason();
+        Appointment released = service.releaseForFailedPayment(id, reason);
+        return AppointmentResponse.from(released);
+    }
+
     private static AuthenticatedPrincipal currentPrincipal() {
         return (AuthenticatedPrincipal) SecurityContextHolder.getContext().getAuthentication();
     }

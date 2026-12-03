@@ -167,4 +167,37 @@ public class BookingService {
             appointmentRepository.save(appointment.expire(clockProvider.now()));
         });
     }
+
+    /**
+     * Called by the booking saga orchestrator on {@code payment.failed} (README section 9: "release
+     * the held slot, notify the user") — system-initiated, so unlike {@link #cancel} there is no
+     * {@code requestingUserId} to check against {@code bookedBy}; the orchestrator's own service
+     * token is the only caller this is wired to. No-op (idempotent, same shape as {@link #expireHold})
+     * if the appointment is no longer {@code PENDING_PAYMENT} — it may already have been released by
+     * a retried saga step or an unrelated cancel/expiry.
+     */
+    @Transactional
+    public Appointment releaseForFailedPayment(UUID appointmentId, String reason) {
+        Appointment appointment = appointmentRepository
+                .findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no appointment " + appointmentId));
+        if (!appointment.isPendingPayment()) {
+            return appointment;
+        }
+        slotRepository.release(appointment.slotId(), appointment.holdId());
+        Instant now = clockProvider.now();
+        Appointment released = appointment.cancel(reason, now);
+        appointmentRepository.save(released);
+        eventPublisher.publish(EventEnvelope.<AppointmentCancelledV1>builder()
+                .eventId(idGenerator.newId())
+                .eventType("cancelled")
+                .aggregateType("appointment")
+                .aggregateId(appointmentId.toString())
+                .region(appointment.region())
+                .occurredAt(now)
+                .producer("scheduling")
+                .payload(new AppointmentCancelledV1(appointmentId, appointment.bookedBy(), reason, now))
+                .build());
+        return released;
+    }
 }
