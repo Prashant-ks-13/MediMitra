@@ -1,0 +1,55 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: medimitra-booking-saga-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medimitra_booking_saga
+    username: medimitra
+    password: medimitra
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+medimitra:
+  # Placeholder cell config; each deployed cell overrides these for its own Keycloak realm.
+  security:
+    issuer: https://auth.in.medimitra.dev
+    jwks-uri: https://auth.in.medimitra.dev/.well-known/jwks.json
+    audience: medimitra-booking-saga
+    region: IN
+    service-token:
+      token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
+      client-id: booking-saga-service
+      client-secret: changeme
+
+  messaging:
+    relay:
+      fixed-delay-ms: 2000
+
+  booking-saga:
+    scheduling:
+      base-url: http://localhost:8088
+      audience: medimitra-scheduling
+    payment:
+      base-url: http://localhost:8090
+      audience: medimitra-payment
+    # Provider Directory (doctor pricing) doesn't exist yet - this is a deliberate placeholder
+    # used only to create a payment intent, until a real price lookup is wired in (README section 10.5).
+    pricing:
+      amount-minor: 50000
+      currency: INR
+      method: UPI
+    topics:
+      appointment-booked: medimitra.in.appointment.booked.v1
+      appointment-booked-group: medimitra-booking-saga-appointment-booked
+      payment-succeeded: medimitra.in.payment.succeeded.v1
+      payment-succeeded-group: medimitra-booking-saga-payment-succeeded
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

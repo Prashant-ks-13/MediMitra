@@ -1,0 +1,72 @@
+package com.medimitra.bookingsaga.infrastructure.client;
+
+import com.medimitra.bookingsaga.application.port.PaymentClient;
+import com.medimitra.common.core.Money;
+import com.medimitra.common.security.ServiceTokenProvider;
+import java.time.Duration;
+import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Calls Payment's {@code POST /payments}/{@code POST /payments/{id}/refund} directly (never its
+ * database), authenticating with a service-to-service token (README section 8.5), same shape as
+ * {@code RestPaymentVerificationClient} in {@code common-security}. {@code createPayment}'s
+ * {@code Idempotency-Key} is deterministic per {@code appointmentId} — not a random value per call
+ * — so a retried saga step (crash recovery, or a redelivered Kafka message) replays Payment's
+ * original response instead of 409ing on {@code LIVE_PAYMENT_ALREADY_EXISTS}.
+ */
+public class RestPaymentClient implements PaymentClient {
+
+    private static final String BOOKING_TYPE_APPOINTMENT = "APPOINTMENT";
+    private static final String SYSTEM_ERROR_REASON = "SYSTEM_ERROR";
+
+    private record CreatePaymentRequestBody(String bookingType, UUID bookingId, long amountMinor, String currency, String method) {
+    }
+
+    private record CreatePaymentResponseBody(UUID id) {
+    }
+
+    private record RequestRefundRequestBody(String reason, String reasonRef, Long hoursBeforeVisit) {
+    }
+
+    private final RestClient restClient;
+    private final ServiceTokenProvider serviceTokenProvider;
+    private final String audience;
+
+    public RestPaymentClient(RestClient.Builder restClientBuilder, String baseUrl, ServiceTokenProvider serviceTokenProvider, String audience) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(1));
+        requestFactory.setReadTimeout(Duration.ofSeconds(4));
+        this.restClient = restClientBuilder.baseUrl(baseUrl).requestFactory(requestFactory).build();
+        this.serviceTokenProvider = serviceTokenProvider;
+        this.audience = audience;
+    }
+
+    @Override
+    public UUID createPayment(UUID appointmentId, Money amount, String method) {
+        String token = serviceTokenProvider.acquireToken(audience);
+        CreatePaymentResponseBody response = restClient
+                .post()
+                .uri("/api/v1/payments")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header("Idempotency-Key", "booking-saga:create-payment:" + appointmentId)
+                .body(new CreatePaymentRequestBody(BOOKING_TYPE_APPOINTMENT, appointmentId, amount.amountMinor(), amount.currency(), method))
+                .retrieve()
+                .body(CreatePaymentResponseBody.class);
+        return response.id();
+    }
+
+    @Override
+    public void refundFull(UUID paymentId, String reasonRef) {
+        String token = serviceTokenProvider.acquireToken(audience);
+        restClient
+                .post()
+                .uri("/api/v1/payments/{id}/refund", paymentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .body(new RequestRefundRequestBody(SYSTEM_ERROR_REASON, reasonRef, null))
+                .retrieve()
+                .toBodilessEntity();
+    }
+}

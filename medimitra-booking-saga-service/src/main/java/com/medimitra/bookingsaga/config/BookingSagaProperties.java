@@ -1,0 +1,97 @@
+package com.medimitra.bookingsaga.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** Bound from {@code medimitra.booking-saga.*}. */
+@ConfigurationProperties(prefix = "medimitra.booking-saga")
+public class BookingSagaProperties {
+
+    private final Scheduling scheduling = new Scheduling();
+    private final Payment payment = new Payment();
+    private final Pricing pricing = new Pricing();
+
+    public Scheduling getScheduling() {
+        return scheduling;
+    }
+
+    public Payment getPayment() {
+        return payment;
+    }
+
+    public Pricing getPricing() {
+        return pricing;
+    }
+
+    public static class Scheduling {
+        private String baseUrl;
+        private String audience;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+    }
+
+    public static class Payment {
+        private String baseUrl;
+        private String audience;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+    }
+
+    /** Provider Directory (doctor pricing) doesn't exist yet — a deliberate placeholder (README section 10.5), not a real price source. */
+    public static class Pricing {
+        private long amountMinor = 50_000;
+        private String currency = "INR";
+        private String method = "UPI";
+
+        public long getAmountMinor() {
+            return amountMinor;
+        }
+
+        public void setAmountMinor(long amountMinor) {
+            this.amountMinor = amountMinor;
+        }
+
+        public String getCurrency() {
+            return currency;
+        }
+
+        public void setCurrency(String currency) {
+            this.currency = currency;
+        }
+
+        public String getMethod() {
+            return method;
+        }
+
+        public void setMethod(String method) {
+            this.method = method;
+        }
+    }
+}

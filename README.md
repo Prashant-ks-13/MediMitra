@@ -331,7 +331,7 @@ The platform has 16 services grouped into five domains plus one cross-cutting co
 | 13 | AI Insights | Background analysis agent: trends, abnormal flags, specialist suggestions, periodic progress reports and charts | PostgreSQL + vector store (pgvector) | `/insights/{patientId}`, `/reports/{patientId}?period=6m` | `insight.generated`, `alert.raised` |
 | 14 | AI Assistant | Conversational agent for patients, caregivers and doctors; calls platform APIs as tools on the user's behalf | PostgreSQL (conversations) + Redis | `/assistant/chat` (SSE streaming) | `assistant.action_taken` |
 | 15 | Audit | Immutable log of every read, write, share and AI action on health data | Append-only store (e.g. ClickHouse or BigQuery) | `/audit?patientId=` (admin, patient) | none (consumer) |
-| 16 | Booking Saga Orchestrator | Mediator (section 3.3) coordinating the booking-and-payment saga across Scheduling and Payment without either knowing about the other; persisted saga state so a crash mid-saga resumes the last incomplete, idempotent step (section 10.5/10.6) | PostgreSQL (saga state only — no health or payment data) | none (internal only, reacts to events and calls Scheduling/Payment's own APIs) | none (consumer) |
+| 16 | Booking Saga Orchestrator | Mediator (section 3.3) coordinating the booking-and-payment saga across Scheduling and Payment without either knowing about the other; persisted saga state so a crash mid-saga resumes the last incomplete, idempotent step (section 10.5/10.6) | PostgreSQL (saga state only — no health or payment data) | none (internal only, reacts to events and calls Scheduling/Payment's own APIs) | `booking.failed` |
 
 ### Kafka topics and consumers
 
@@ -348,6 +348,7 @@ The platform has 16 services grouped into five domains plus one cross-cutting co
 | `payment.succeeded` | Payment | Booking Saga Orchestrator | Resume the saga and confirm the booking via Scheduling/Lab Order's own API |
 | `payment.failed` | Payment | Booking Saga Orchestrator | Resume the saga, release the held slot, notify the user |
 | `refund.succeeded` | Payment | Notification | Tell the patient their refund completed |
+| `booking.failed` | Booking Saga Orchestrator | Notification | Late payment (hold expired, refunded) or payment failure; tell the patient |
 | `*.*` (all domain events) | All | Audit | Audit trail |
 
 Every consumer is idempotent (event id dedupe table). Failed messages go to retry topics with backoff, then a dead-letter topic with alerting.
