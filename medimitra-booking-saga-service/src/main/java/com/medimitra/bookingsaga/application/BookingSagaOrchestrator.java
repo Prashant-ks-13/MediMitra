@@ -7,6 +7,7 @@ import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.domain.BookingSaga;
 import com.medimitra.common.contracts.event.AppointmentBookedV1;
 import com.medimitra.common.contracts.event.BookingFailedV1;
+import com.medimitra.common.contracts.event.PaymentFailedV1;
 import com.medimitra.common.contracts.event.PaymentSucceededV1;
 import com.medimitra.common.core.ClockProvider;
 import com.medimitra.common.core.IdGenerator;
@@ -20,13 +21,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * README section 3.3/10.5's {@code BookingSagaOrchestrator} — coordinates Scheduling and Payment,
- * neither of which knows the other exists. {@code onPaymentFailed} (README section 9) is added in
- * a later branch; this one covers the happy path (create payment, confirm on success) and the
- * "late payment" compensation branch (hold expired before the confirm call could land).
+ * neither of which knows the other exists: the happy path (create payment, confirm on success),
+ * the "late payment" compensation branch (hold expired before the confirm call could land), and
+ * {@code payment.failed} (README section 9).
  */
 public class BookingSagaOrchestrator {
 
     private static final String LATE_PAYMENT_REASON = "LATE_PAYMENT";
+    private static final String PAYMENT_FAILED_REASON = "PAYMENT_FAILED";
 
     private final SagaRepository sagaRepository;
     private final PaymentClient paymentClient;
@@ -90,6 +92,20 @@ public class BookingSagaOrchestrator {
         } catch (ConfirmRejectedException e) {
             onConfirmRejected(payload.bookingReferenceId(), payload.paymentId(), event.region());
         }
+    }
+
+    /**
+     * Reacts to {@code payment.failed} (README section 9: "release the held slot, notify the
+     * user"). No refund here — unlike {@link #onConfirmRejected}, nothing was ever captured, so
+     * there's nothing to give back; {@code releaseForPaymentFailure} releases the hold immediately
+     * rather than waiting out {@code HoldExpiryJob}'s hold-TTL window.
+     */
+    @Transactional
+    public void onPaymentFailed(EventEnvelope<PaymentFailedV1> event) {
+        PaymentFailedV1 payload = event.payload();
+        schedulingClient.releaseForPaymentFailure(payload.bookingReferenceId(), PAYMENT_FAILED_REASON);
+        updateSagaStatus(payload.bookingReferenceId(), false, PAYMENT_FAILED_REASON);
+        publishBookingFailed(payload.bookingReferenceId(), payload.paymentId(), PAYMENT_FAILED_REASON, event.region());
     }
 
     private void onConfirmRejected(UUID appointmentId, UUID paymentId, Region region) {

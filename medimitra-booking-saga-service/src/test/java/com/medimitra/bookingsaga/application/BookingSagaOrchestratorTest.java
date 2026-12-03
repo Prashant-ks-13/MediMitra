@@ -16,6 +16,7 @@ import com.medimitra.bookingsaga.domain.BookingSaga;
 import com.medimitra.bookingsaga.domain.SagaStatus;
 import com.medimitra.common.contracts.event.AppointmentBookedV1;
 import com.medimitra.common.contracts.event.BookingFailedV1;
+import com.medimitra.common.contracts.event.PaymentFailedV1;
 import com.medimitra.common.contracts.event.PaymentSucceededV1;
 import com.medimitra.common.core.Money;
 import com.medimitra.common.core.RandomIdGenerator;
@@ -69,6 +70,19 @@ class BookingSagaOrchestratorTest {
                 .occurredAt(NOW)
                 .producer("payment")
                 .payload(new PaymentSucceededV1(paymentId, appointmentId, PLACEHOLDER_AMOUNT, "RAZORPAY", NOW))
+                .build();
+    }
+
+    private EventEnvelope<PaymentFailedV1> failedEvent(UUID appointmentId, UUID paymentId) {
+        return EventEnvelope.<PaymentFailedV1>builder()
+                .eventId(UUID.randomUUID())
+                .eventType("failed")
+                .aggregateType("payment")
+                .aggregateId(paymentId.toString())
+                .region(Region.IN)
+                .occurredAt(NOW)
+                .producer("payment")
+                .payload(new PaymentFailedV1(paymentId, appointmentId, PLACEHOLDER_AMOUNT, "RAZORPAY", "card declined", NOW))
                 .build();
     }
 
@@ -159,5 +173,28 @@ class BookingSagaOrchestratorTest {
 
         verify(schedulingClient).confirm(appointmentId, paymentId);
         verify(sagaRepository, never()).save(any());
+    }
+
+    @Test
+    void onPaymentFailedReleasesTheHoldMarksTheSagaFailedAndPublishesBookingFailed() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, NOW);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(saga));
+        SchedulingClient schedulingClient = mock(SchedulingClient.class);
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        EventPublisher eventPublisher = mock(EventPublisher.class);
+        BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, schedulingClient, eventPublisher);
+
+        orchestrator.onPaymentFailed(failedEvent(appointmentId, paymentId));
+
+        verify(schedulingClient).releaseForPaymentFailure(appointmentId, "PAYMENT_FAILED");
+        verify(paymentClient, never()).refundFull(any(), any());
+        verify(sagaRepository).save(argThat(s -> s.status() == SagaStatus.FAILED && "PAYMENT_FAILED".equals(s.failureReason())));
+        verify(eventPublisher).publish(argThat(envelope -> envelope.payload() instanceof BookingFailedV1 failed
+                && failed.appointmentId().equals(appointmentId)
+                && failed.paymentId().equals(paymentId)
+                && "PAYMENT_FAILED".equals(failed.reason())));
     }
 }
