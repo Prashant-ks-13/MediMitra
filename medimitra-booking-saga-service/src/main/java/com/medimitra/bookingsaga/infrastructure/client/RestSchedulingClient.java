@@ -4,6 +4,7 @@ import com.medimitra.bookingsaga.application.port.ConfirmRejectedException;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.common.security.ServiceTokenProvider;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -23,6 +24,9 @@ public class RestSchedulingClient implements SchedulingClient {
     }
 
     private record ReleaseRequestBody(String reason) {
+    }
+
+    private record AppointmentResponseBody(String preferredMethod) {
     }
 
     private final RestClient restClient;
@@ -64,5 +68,24 @@ public class RestSchedulingClient implements SchedulingClient {
                 .body(new ReleaseRequestBody(reason))
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    @Override
+    public Optional<String> findPreferredMethod(UUID appointmentId) {
+        try {
+            String token = serviceTokenProvider.acquireToken(audience);
+            AppointmentResponseBody response = restClient
+                    .get()
+                    .uri("/api/v1/appointments/{id}", appointmentId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .retrieve()
+                    .body(AppointmentResponseBody.class);
+            if (response == null || response.preferredMethod() == null || response.preferredMethod().isBlank()) {
+                return Optional.empty();
+            }
+            return Optional.of(response.preferredMethod());
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
     }
 }
