@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.medimitra.bookingsaga.application.port.ConfirmRejectedException;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
+import com.medimitra.bookingsaga.application.port.PaymentOutcome;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.domain.BookingSaga;
@@ -108,7 +109,7 @@ class BookingSagaOrchestratorTest {
         UUID appointmentId = UUID.randomUUID();
         SagaRepository sagaRepository = mock(SagaRepository.class);
         when(sagaRepository.findByAppointmentId(appointmentId))
-                .thenReturn(Optional.of(BookingSaga.create(UUID.randomUUID(), appointmentId, UUID.randomUUID(), PLACEHOLDER_AMOUNT, NOW)));
+                .thenReturn(Optional.of(BookingSaga.create(UUID.randomUUID(), appointmentId, UUID.randomUUID(), PLACEHOLDER_AMOUNT, Region.IN, NOW)));
         PaymentClient paymentClient = mock(PaymentClient.class);
         BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, mock(SchedulingClient.class), mock(EventPublisher.class));
 
@@ -123,7 +124,7 @@ class BookingSagaOrchestratorTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         SagaRepository sagaRepository = mock(SagaRepository.class);
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, NOW);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW);
         when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(saga));
         SchedulingClient schedulingClient = mock(SchedulingClient.class);
         BookingSagaOrchestrator orchestrator =
@@ -140,7 +141,7 @@ class BookingSagaOrchestratorTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         SagaRepository sagaRepository = mock(SagaRepository.class);
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, NOW);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW);
         when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(saga));
         SchedulingClient schedulingClient = mock(SchedulingClient.class);
         org.mockito.Mockito.doThrow(new ConfirmRejectedException(appointmentId, paymentId, null))
@@ -180,7 +181,7 @@ class BookingSagaOrchestratorTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         SagaRepository sagaRepository = mock(SagaRepository.class);
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, NOW);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW);
         when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(saga));
         SchedulingClient schedulingClient = mock(SchedulingClient.class);
         PaymentClient paymentClient = mock(PaymentClient.class);
@@ -196,5 +197,59 @@ class BookingSagaOrchestratorTest {
                 && failed.appointmentId().equals(appointmentId)
                 && failed.paymentId().equals(paymentId)
                 && "PAYMENT_FAILED".equals(failed.reason())));
+    }
+
+    @Test
+    void resumeConfirmsWhenPaymentClientReportsCaptured() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW);
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(saga));
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.fetchStatus(paymentId)).thenReturn(PaymentOutcome.CAPTURED);
+        SchedulingClient schedulingClient = mock(SchedulingClient.class);
+        BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, schedulingClient, mock(EventPublisher.class));
+
+        orchestrator.resume(saga);
+
+        verify(schedulingClient).confirm(appointmentId, paymentId);
+        verify(sagaRepository).save(argThat(s -> s.status() == SagaStatus.CONFIRMED));
+    }
+
+    @Test
+    void resumeReleasesTheHoldWhenPaymentClientReportsFailed() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW);
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(saga));
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.fetchStatus(paymentId)).thenReturn(PaymentOutcome.FAILED);
+        SchedulingClient schedulingClient = mock(SchedulingClient.class);
+        BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, schedulingClient, mock(EventPublisher.class));
+
+        orchestrator.resume(saga);
+
+        verify(schedulingClient).releaseForPaymentFailure(appointmentId, "PAYMENT_FAILED");
+        verify(sagaRepository).save(argThat(s -> s.status() == SagaStatus.FAILED));
+    }
+
+    @Test
+    void resumeIsANoOpWhenPaymentClientReportsStillPending() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW);
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.fetchStatus(paymentId)).thenReturn(PaymentOutcome.PENDING);
+        SchedulingClient schedulingClient = mock(SchedulingClient.class);
+        BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, schedulingClient, mock(EventPublisher.class));
+
+        orchestrator.resume(saga);
+
+        verify(schedulingClient, never()).confirm(any(), any());
+        verify(schedulingClient, never()).releaseForPaymentFailure(any(), any());
+        verify(sagaRepository, never()).save(any());
     }
 }

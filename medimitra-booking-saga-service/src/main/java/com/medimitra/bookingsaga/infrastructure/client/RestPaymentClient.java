@@ -1,6 +1,7 @@
 package com.medimitra.bookingsaga.infrastructure.client;
 
 import com.medimitra.bookingsaga.application.port.PaymentClient;
+import com.medimitra.bookingsaga.application.port.PaymentOutcome;
 import com.medimitra.common.core.Money;
 import com.medimitra.common.security.ServiceTokenProvider;
 import java.time.Duration;
@@ -29,6 +30,9 @@ public class RestPaymentClient implements PaymentClient {
     }
 
     private record RequestRefundRequestBody(String reason, String reasonRef, Long hoursBeforeVisit) {
+    }
+
+    private record PaymentStatusResponseBody(String status) {
     }
 
     private final RestClient restClient;
@@ -68,5 +72,21 @@ public class RestPaymentClient implements PaymentClient {
                 .body(new RequestRefundRequestBody(SYSTEM_ERROR_REASON, reasonRef, null))
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    @Override
+    public PaymentOutcome fetchStatus(UUID paymentId) {
+        String token = serviceTokenProvider.acquireToken(audience);
+        PaymentStatusResponseBody response = restClient
+                .get()
+                .uri("/api/v1/payments/{id}", paymentId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .retrieve()
+                .body(PaymentStatusResponseBody.class);
+        return switch (response.status()) {
+            case "CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED" -> PaymentOutcome.CAPTURED;
+            case "FAILED", "EXPIRED", "VOIDED" -> PaymentOutcome.FAILED;
+            default -> PaymentOutcome.PENDING;
+        };
     }
 }

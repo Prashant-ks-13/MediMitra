@@ -9,6 +9,7 @@ public class BookingSagaProperties {
     private final Scheduling scheduling = new Scheduling();
     private final Payment payment = new Payment();
     private final Pricing pricing = new Pricing();
+    private final Recovery recovery = new Recovery();
 
     public Scheduling getScheduling() {
         return scheduling;
@@ -20,6 +21,10 @@ public class BookingSagaProperties {
 
     public Pricing getPricing() {
         return pricing;
+    }
+
+    public Recovery getRecovery() {
+        return recovery;
     }
 
     public static class Scheduling {
@@ -92,6 +97,19 @@ public class BookingSagaProperties {
 
         public void setMethod(String method) {
             this.method = method;
+        }
+    }
+
+    /** README section 10.6's "Orchestrator crashes mid-saga" — how long {@code PAYMENT_CREATED} can sit with no event before {@code SagaRecoveryJob} polls Payment directly. */
+    public static class Recovery {
+        private long stuckAfterSeconds = 300;
+
+        public long getStuckAfterSeconds() {
+            return stuckAfterSeconds;
+        }
+
+        public void setStuckAfterSeconds(long stuckAfterSeconds) {
+            this.stuckAfterSeconds = stuckAfterSeconds;
         }
     }
 }

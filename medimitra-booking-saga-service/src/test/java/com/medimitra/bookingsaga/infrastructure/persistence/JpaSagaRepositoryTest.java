@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.medimitra.bookingsaga.domain.BookingSaga;
 import com.medimitra.common.core.Money;
+import com.medimitra.common.core.Region;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -34,7 +36,7 @@ class JpaSagaRepositoryTest {
         JpaSagaRepository repository = new JpaSagaRepository(jpaRepository);
         UUID appointmentId = UUID.randomUUID();
         BookingSaga saga = BookingSaga.create(
-                UUID.randomUUID(), appointmentId, UUID.randomUUID(), new Money(50_000, "INR"), Instant.parse("2026-01-05T09:00:00Z"));
+                UUID.randomUUID(), appointmentId, UUID.randomUUID(), new Money(50_000, "INR"), Region.IN, Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(saga);
 
         Optional<BookingSaga> found = repository.findByAppointmentId(appointmentId);
@@ -48,7 +50,7 @@ class JpaSagaRepositoryTest {
         JpaSagaRepository repository = new JpaSagaRepository(jpaRepository);
         UUID appointmentId = UUID.randomUUID();
         BookingSaga saga = BookingSaga.create(
-                UUID.randomUUID(), appointmentId, UUID.randomUUID(), new Money(50_000, "INR"), Instant.parse("2026-01-05T09:00:00Z"));
+                UUID.randomUUID(), appointmentId, UUID.randomUUID(), new Money(50_000, "INR"), Region.IN, Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(saga);
 
         BookingSaga confirmed = saga.confirm(Instant.parse("2026-01-05T09:05:00Z"));
@@ -64,5 +66,28 @@ class JpaSagaRepositoryTest {
         JpaSagaRepository repository = new JpaSagaRepository(jpaRepository);
 
         assertFalse(repository.findByAppointmentId(UUID.randomUUID()).isPresent());
+    }
+
+    @Test
+    void findStuckPaymentCreatedReturnsOnlyOldPaymentCreatedSagas() {
+        JpaSagaRepository repository = new JpaSagaRepository(jpaRepository);
+        BookingSaga old = BookingSaga.create(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), new Money(50_000, "INR"), Region.IN,
+                Instant.parse("2026-01-05T09:00:00Z"));
+        BookingSaga recent = BookingSaga.create(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), new Money(50_000, "INR"), Region.IN,
+                Instant.parse("2026-01-05T09:09:00Z"));
+        BookingSaga confirmedOld = BookingSaga.create(
+                        UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), new Money(50_000, "INR"), Region.IN,
+                        Instant.parse("2026-01-05T09:00:00Z"))
+                .confirm(Instant.parse("2026-01-05T09:01:00Z"));
+        repository.save(old);
+        repository.save(recent);
+        repository.save(confirmedOld);
+
+        List<BookingSaga> stuck = repository.findStuckPaymentCreated(Instant.parse("2026-01-05T09:05:00Z"));
+
+        assertEquals(1, stuck.size());
+        assertEquals(old.appointmentId(), stuck.get(0).appointmentId());
     }
 }

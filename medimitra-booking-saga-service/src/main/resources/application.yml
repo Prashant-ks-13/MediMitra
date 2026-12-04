@@ -49,6 +49,9 @@ medimitra:
       payment-succeeded-group: medimitra-booking-saga-payment-succeeded
       payment-failed: medimitra.in.payment.failed.v1
       payment-failed-group: medimitra-booking-saga-payment-failed
+    recovery:
+      fixed-delay-ms: 30000
+      stuck-after-seconds: 300
 
 management:
   endpoints:

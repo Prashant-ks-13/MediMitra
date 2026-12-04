@@ -1,6 +1,7 @@
 package com.medimitra.bookingsaga.config;
 
 import com.medimitra.bookingsaga.application.BookingSagaOrchestrator;
+import com.medimitra.bookingsaga.application.SagaRecoveryJob;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
@@ -19,6 +20,7 @@ import com.medimitra.common.messaging.EventEnvelopeCodec;
 import com.medimitra.common.messaging.EventPublisher;
 import com.medimitra.common.messaging.idempotency.ProcessedEventRepository;
 import com.medimitra.common.security.ServiceTokenProvider;
+import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -88,5 +90,12 @@ public class BookingSagaConfiguration {
     @Bean
     public PaymentFailedKafkaListener paymentFailedKafkaListener(EventEnvelopeCodec codec, PaymentFailedConsumer consumer) {
         return new PaymentFailedKafkaListener(codec, consumer);
+    }
+
+    @Bean
+    public SagaRecoveryJob sagaRecoveryJob(
+            SagaRepository sagaRepository, BookingSagaOrchestrator orchestrator, ClockProvider clockProvider, BookingSagaProperties properties) {
+        return new SagaRecoveryJob(
+                sagaRepository, orchestrator, clockProvider, Duration.ofSeconds(properties.getRecovery().getStuckAfterSeconds()));
     }
 }

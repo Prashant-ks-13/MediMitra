@@ -28,6 +28,9 @@ class BookingSagaJpaEntity {
     private String currency;
 
     @Column(nullable = false)
+    private String region;
+
+    @Column(nullable = false)
     private String status;
 
     private String failureReason;
@@ -48,6 +51,7 @@ class BookingSagaJpaEntity {
             UUID paymentId,
             long amountMinor,
             String currency,
+            String region,
             String status,
             String failureReason,
             Instant createdAt,
@@ -57,6 +61,7 @@ class BookingSagaJpaEntity {
         this.paymentId = paymentId;
         this.amountMinor = amountMinor;
         this.currency = currency;
+        this.region = region;
         this.status = status;
         this.failureReason = failureReason;
         this.createdAt = createdAt;
@@ -81,6 +86,10 @@ class BookingSagaJpaEntity {
 
     String getCurrency() {
         return currency;
+    }
+
+    String getRegion() {
+        return region;
     }
 
     String getStatus() {
