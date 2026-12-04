@@ -4,6 +4,9 @@ import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.domain.BookingSaga;
 import com.medimitra.bookingsaga.domain.SagaStatus;
 import com.medimitra.common.core.Money;
+import com.medimitra.common.core.Region;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -31,12 +34,20 @@ public class JpaSagaRepository implements SagaRepository {
     public void save(BookingSaga saga) {
         jpaRepository.save(new BookingSagaJpaEntity(
                 saga.id(), saga.appointmentId(), saga.paymentId(), saga.amount().amountMinor(), saga.amount().currency(),
-                saga.status().name(), saga.failureReason(), saga.createdAt(), saga.updatedAt()));
+                saga.region().name(), saga.status().name(), saga.failureReason(), saga.createdAt(), saga.updatedAt()));
+    }
+
+    @Override
+    public List<BookingSaga> findStuckPaymentCreated(Instant olderThan) {
+        return jpaRepository.findByStatusAndCreatedAtBefore(SagaStatus.PAYMENT_CREATED.name(), olderThan).stream()
+                .map(JpaSagaRepository::toDomain)
+                .toList();
     }
 
     private static BookingSaga toDomain(BookingSagaJpaEntity entity) {
         return new BookingSaga(
                 entity.getId(), entity.getAppointmentId(), entity.getPaymentId(), new Money(entity.getAmountMinor(), entity.getCurrency()),
-                SagaStatus.valueOf(entity.getStatus()), entity.getFailureReason(), entity.getCreatedAt(), entity.getUpdatedAt());
+                Region.valueOf(entity.getRegion()), SagaStatus.valueOf(entity.getStatus()), entity.getFailureReason(), entity.getCreatedAt(),
+                entity.getUpdatedAt());
     }
 }

@@ -1,5 +1,7 @@
 package com.medimitra.bookingsaga.infrastructure.persistence;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -8,4 +10,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface BookingSagaJpaRepository extends JpaRepository<BookingSagaJpaEntity, UUID> {
 
     Optional<BookingSagaJpaEntity> findByAppointmentId(UUID appointmentId);
+
+    List<BookingSagaJpaEntity> findByStatusAndCreatedAtBefore(String status, Instant olderThan);
 }
