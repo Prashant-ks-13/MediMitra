@@ -30,10 +30,11 @@ class LabServiceTest {
         LabRepository repository = mock(LabRepository.class);
         LabService service = new LabService(repository, clockProvider, new RandomIdGenerator());
 
-        Lab lab = service.createLab("Metropolis Labs", "Mumbai", "1 Lab Street", "NABL", true);
+        Lab lab = service.createLab("Metropolis Labs", "Mumbai", "1 Lab Street", "NABL", true, "base64-encoded-public-key");
 
         assertEquals("Metropolis Labs", lab.name());
         assertEquals("Mumbai", lab.city());
+        assertEquals("base64-encoded-public-key", lab.resultSigningKey());
         verify(repository).save(lab);
     }
 

@@ -34,7 +34,9 @@ public class LabController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LabResponse create(@Valid @RequestBody CreateLabRequest request) {
-        Lab lab = service.createLab(request.name(), request.city(), request.address(), request.accreditation(), request.homeCollection());
+        Lab lab = service.createLab(
+                request.name(), request.city(), request.address(), request.accreditation(), request.homeCollection(),
+                request.resultSigningKey());
         return LabResponse.from(lab);
     }
 

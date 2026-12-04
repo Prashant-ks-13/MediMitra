@@ -40,7 +40,7 @@ class LabAuthorizationTest {
     void createLabRejectsACallerWithoutTheAdminRole() {
         authenticateAs(Set.of("DOCTOR"));
 
-        assertThrows(AccessDeniedException.class, () -> labService.createLab("name", "city", null, null, false));
+        assertThrows(AccessDeniedException.class, () -> labService.createLab("name", "city", null, null, false, null));
     }
 
     @Test

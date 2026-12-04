@@ -31,7 +31,9 @@ class JpaLabRepositoryTest {
     @Test
     void savePersistsEveryFieldAndFindByIdReturnsIt() {
         JpaLabRepository repository = new JpaLabRepository(jpaRepository);
-        Lab lab = Lab.create(UUID.randomUUID(), "Metropolis Labs", "Mumbai", "1 Lab Street", "NABL", true, Instant.parse("2026-01-05T09:00:00Z"));
+        Lab lab = Lab.create(
+                UUID.randomUUID(), "Metropolis Labs", "Mumbai", "1 Lab Street", "NABL", true, "base64-encoded-public-key",
+                Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(lab);
 
         Optional<Lab> found = repository.findById(lab.id());
