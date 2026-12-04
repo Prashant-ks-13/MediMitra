@@ -69,10 +69,11 @@ class BookingServiceTest {
         EventPublisher eventPublisher = mock(EventPublisher.class);
         BookingService service = service(slotRepository, appointmentRepository, eventPublisher);
 
-        Appointment appointment = service.hold(patientId, patientId, slotId, Region.IN, "VIDEO");
+        Appointment appointment = service.hold(patientId, patientId, slotId, Region.IN, "VIDEO", "UPI");
 
         assertEquals(patientId, appointment.patientId());
         assertEquals(slotId, appointment.slotId());
+        assertEquals("UPI", appointment.preferredMethod());
         verify(appointmentRepository).save(appointment);
         verify(eventPublisher).publish(any(EventEnvelope.class));
     }
@@ -86,7 +87,7 @@ class BookingServiceTest {
 
         assertThrows(
                 SlotUnavailableException.class,
-                () -> service.hold(UUID.randomUUID(), UUID.randomUUID(), slotId, Region.IN, "VIDEO"));
+                () -> service.hold(UUID.randomUUID(), UUID.randomUUID(), slotId, Region.IN, "VIDEO", null));
     }
 
     @Test
@@ -94,7 +95,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID bookedBy = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", Region.IN, NOW.minusSeconds(60));
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", null, Region.IN, NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
         SlotRepository slotRepository = mock(SlotRepository.class);
@@ -113,7 +114,7 @@ class BookingServiceTest {
     void cancelRejectsWhenTheCallerDidNotBookTheAppointment() {
         UUID appointmentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -129,7 +130,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID bookedBy = UUID.randomUUID();
         Appointment cancelled = Appointment
-                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", Region.IN, NOW.minusSeconds(120))
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", null, Region.IN, NOW.minusSeconds(120))
                 .cancel("already gone", NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(cancelled));
@@ -157,7 +158,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID bookedBy = UUID.randomUUID();
         Appointment expired = Appointment
-                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", Region.IN, NOW.minusSeconds(120))
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), bookedBy, "VIDEO", null, Region.IN, NOW.minusSeconds(120))
                 .expire(NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(expired));
@@ -172,7 +173,7 @@ class BookingServiceTest {
     void expireHoldReleasesTheSlotAndMarksTheAppointmentExpired() {
         UUID appointmentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -190,7 +191,7 @@ class BookingServiceTest {
     void expireHoldIsANoOpWhenTheAppointmentIsNoLongerPendingPayment() {
         UUID appointmentId = UUID.randomUUID();
         Appointment cancelled = Appointment
-                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                         NOW.minusSeconds(120))
                 .cancel("patient request", NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
@@ -222,7 +223,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -244,7 +245,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -262,7 +263,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         Appointment cancelled = Appointment
-                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                         NOW.minusSeconds(120))
                 .cancel("changed my mind", NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
@@ -279,7 +280,7 @@ class BookingServiceTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -297,7 +298,7 @@ class BookingServiceTest {
     void releaseForFailedPaymentReleasesTheSlotAndCancelsTheAppointment() {
         UUID appointmentId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -317,7 +318,7 @@ class BookingServiceTest {
     void releaseForFailedPaymentIsANoOpWhenTheAppointmentIsNoLongerPendingPayment() {
         UUID appointmentId = UUID.randomUUID();
         Appointment confirmed = Appointment
-                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                .hold(appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                         NOW.minusSeconds(120))
                 .confirm(NOW.minusSeconds(60));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
@@ -342,5 +343,31 @@ class BookingServiceTest {
         BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
 
         assertThrows(ResourceNotFoundException.class, () -> service.releaseForFailedPayment(appointmentId, "PAYMENT_FAILED"));
+    }
+
+    @Test
+    void getAppointmentReturnsTheAppointment() {
+        UUID appointmentId = UUID.randomUUID();
+        Appointment appointment = Appointment.hold(
+                appointmentId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", "CARD", Region.IN,
+                NOW.minusSeconds(60));
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        Appointment found = service.getAppointment(appointmentId);
+
+        assertEquals(appointment, found);
+        assertEquals("CARD", found.preferredMethod());
+    }
+
+    @Test
+    void getAppointmentRejectsWhenNoSuchAppointmentExists() {
+        UUID appointmentId = UUID.randomUUID();
+        AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.empty());
+        BookingService service = service(mock(SlotRepository.class), appointmentRepository, mock(EventPublisher.class));
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getAppointment(appointmentId));
     }
 }
