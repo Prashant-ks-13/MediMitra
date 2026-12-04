@@ -34,7 +34,7 @@ spring:
         - id: provider-directory
           uri: ${medimitra.gateway.backends.provider-directory}
           predicates:
-            - Path=/api/v1/doctors/**,/api/v1/labs/**,/api/v1/lab-tests/**
+            - Path=/api/v1/doctors/**,/api/v1/labs/**,/api/v1/lab-tests/**,/api/v1/clinics/**
 
         # Patient Profile
         - id: patient-profile
