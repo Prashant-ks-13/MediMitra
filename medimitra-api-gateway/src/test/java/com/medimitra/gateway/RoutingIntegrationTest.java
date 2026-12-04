@@ -173,6 +173,19 @@ class RoutingIntegrationTest {
     }
 
     @Test
+    void routesClinicsToProviderDirectory() throws Exception {
+        webTestClient
+                .get()
+                .uri("/api/v1/clinics/123")
+                .header("Authorization", "Bearer " + validToken())
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(String.class)
+                .isEqualTo("provider-directory:/api/v1/clinics/123");
+    }
+
+    @Test
     void rejectsProtectedRouteWithoutAToken() {
         webTestClient.get().uri("/api/v1/patients/123").exchange().expectStatus().isUnauthorized();
     }
