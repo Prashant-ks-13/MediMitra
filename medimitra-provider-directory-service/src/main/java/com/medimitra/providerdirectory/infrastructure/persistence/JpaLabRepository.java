@@ -24,12 +24,13 @@ public class JpaLabRepository implements LabRepository {
     @Override
     public void save(Lab lab) {
         jpaRepository.save(new LabJpaEntity(
-                lab.id(), lab.name(), lab.city(), lab.address(), lab.accreditation(), lab.homeCollection(), lab.createdAt()));
+                lab.id(), lab.name(), lab.city(), lab.address(), lab.accreditation(), lab.homeCollection(), lab.resultSigningKey(),
+                lab.createdAt()));
     }
 
     private static Lab toDomain(LabJpaEntity entity) {
         return new Lab(
                 entity.getId(), entity.getName(), entity.getCity(), entity.getAddress(), entity.getAccreditation(),
-                entity.isHomeCollection(), entity.getCreatedAt());
+                entity.isHomeCollection(), entity.getResultSigningKey(), entity.getCreatedAt());
     }
 }

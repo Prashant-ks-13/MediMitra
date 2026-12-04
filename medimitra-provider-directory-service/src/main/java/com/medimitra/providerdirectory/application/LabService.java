@@ -25,8 +25,8 @@ public class LabService {
 
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public Lab createLab(String name, String city, String address, String accreditation, boolean homeCollection) {
-        Lab lab = Lab.create(idGenerator.newId(), name, city, address, accreditation, homeCollection, clockProvider.now());
+    public Lab createLab(String name, String city, String address, String accreditation, boolean homeCollection, String resultSigningKey) {
+        Lab lab = Lab.create(idGenerator.newId(), name, city, address, accreditation, homeCollection, resultSigningKey, clockProvider.now());
         repository.save(lab);
         return lab;
     }

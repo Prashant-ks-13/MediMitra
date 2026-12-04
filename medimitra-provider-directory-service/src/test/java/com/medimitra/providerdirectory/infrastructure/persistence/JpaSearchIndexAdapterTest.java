@@ -82,8 +82,8 @@ class JpaSearchIndexAdapterTest {
 
     @Test
     void searchLabsFiltersByCity() {
-        Lab mumbaiLab = Lab.create(UUID.randomUUID(), "Metropolis Labs", "Mumbai", null, "NABL", true, NOW);
-        Lab delhiLab = Lab.create(UUID.randomUUID(), "Capital Labs", "Delhi", null, "NABL", false, NOW);
+        Lab mumbaiLab = Lab.create(UUID.randomUUID(), "Metropolis Labs", "Mumbai", null, "NABL", true, null, NOW);
+        Lab delhiLab = Lab.create(UUID.randomUUID(), "Capital Labs", "Delhi", null, "NABL", false, null, NOW);
         new JpaLabRepository(labJpaRepository).save(mumbaiLab);
         new JpaLabRepository(labJpaRepository).save(delhiLab);
 

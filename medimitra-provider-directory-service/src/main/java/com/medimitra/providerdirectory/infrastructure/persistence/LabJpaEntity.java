@@ -28,6 +28,10 @@ class LabJpaEntity {
     @Column(nullable = false)
     private boolean homeCollection;
 
+    /** Base64-encoded X.509 {@code SubjectPublicKeyInfo} DER — long enough for an RSA-2048 key, not just EC. */
+    @Column(length = 4000)
+    private String resultSigningKey;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -35,13 +39,16 @@ class LabJpaEntity {
         // JPA
     }
 
-    LabJpaEntity(UUID id, String name, String city, String address, String accreditation, boolean homeCollection, Instant createdAt) {
+    LabJpaEntity(
+            UUID id, String name, String city, String address, String accreditation, boolean homeCollection, String resultSigningKey,
+            Instant createdAt) {
         this.id = id;
         this.name = name;
         this.city = city;
         this.address = address;
         this.accreditation = accreditation;
         this.homeCollection = homeCollection;
+        this.resultSigningKey = resultSigningKey;
         this.createdAt = createdAt;
     }
 
@@ -67,6 +74,10 @@ class LabJpaEntity {
 
     boolean isHomeCollection() {
         return homeCollection;
+    }
+
+    String getResultSigningKey() {
+        return resultSigningKey;
     }
 
     Instant getCreatedAt() {

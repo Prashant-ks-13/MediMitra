@@ -26,7 +26,7 @@ class LabTestItemServiceTest {
     private static final Instant NOW = Instant.parse("2026-01-05T09:00:00Z");
 
     private Lab lab(UUID id) {
-        return Lab.create(id, "Metropolis Labs", "Mumbai", null, "NABL", true, NOW);
+        return Lab.create(id, "Metropolis Labs", "Mumbai", null, "NABL", true, null, NOW);
     }
 
     @Test
