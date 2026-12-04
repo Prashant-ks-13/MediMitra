@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.medimitra.common.core.Money;
+import com.medimitra.common.core.Region;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,7 @@ class BookingSagaTest {
 
     @Test
     void createStartsInPaymentCreatedStatus() {
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, NOW);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
 
         assertEquals(SagaStatus.PAYMENT_CREATED, saga.status());
         assertTrue(saga.isPaymentCreated());
@@ -25,7 +26,7 @@ class BookingSagaTest {
 
     @Test
     void confirmMovesToConfirmedAndClearsFailureReason() {
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, NOW);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
 
         BookingSaga confirmed = saga.confirm(NOW.plusSeconds(30));
 
@@ -36,7 +37,7 @@ class BookingSagaTest {
 
     @Test
     void failMovesToFailedAndRecordsTheReason() {
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, NOW);
+        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
 
         BookingSaga failed = saga.fail("LATE_PAYMENT", NOW.plusSeconds(30));
 
