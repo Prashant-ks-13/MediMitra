@@ -15,4 +15,7 @@ public interface PaymentClient {
 
     /** Always a full, automatic refund (README section 10.7's {@code SystemErrorPolicy}) — {@code reasonRef} is the idempotency key for retries. */
     void refundFull(UUID paymentId, String reasonRef);
+
+    /** {@code GET /payments/{id}}, coarsened to {@link PaymentOutcome} — used only by {@code SagaRecoveryJob} to resume a stuck saga. */
+    PaymentOutcome fetchStatus(UUID paymentId);
 }
