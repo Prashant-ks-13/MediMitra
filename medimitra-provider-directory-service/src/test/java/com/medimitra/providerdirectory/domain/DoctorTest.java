@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
 import java.time.Instant;
 import java.util.Set;
@@ -31,11 +32,13 @@ class DoctorTest {
         Doctor doctor = Doctor.pending(UUID.randomUUID(), Region.IN, NOW);
         UUID clinicId = UUID.randomUUID();
 
-        Doctor updated = doctor.withProfile("LIC-123", Set.of("CARDIOLOGY"), Set.of(clinicId), Set.of("en"), NOW.plusSeconds(60));
+        Doctor updated =
+                doctor.withProfile("LIC-123", Set.of("CARDIOLOGY"), Set.of(clinicId), Set.of("en"), new Money(50000, "INR"), NOW.plusSeconds(60));
 
         assertEquals("LIC-123", updated.licenceNumber());
         assertEquals(Set.of("CARDIOLOGY"), updated.specialties());
         assertEquals(Set.of(clinicId), updated.clinicIds());
+        assertEquals(new Money(50000, "INR"), updated.consultationFee());
         assertEquals(VerificationStatus.PENDING, updated.status());
     }
 

@@ -40,7 +40,9 @@ class DoctorVerificationServiceTest {
     @Test
     void verifyMarksVerifiedAndPublishesProviderVerifiedWhenLicenceIsValid() {
         UUID doctorId = UUID.randomUUID();
-        Doctor pending = Doctor.pending(doctorId, Region.IN, NOW.minusSeconds(60)).withProfile("LIC-1", java.util.Set.of(), java.util.Set.of(), java.util.Set.of(), NOW.minusSeconds(30));
+        Doctor pending = Doctor
+                .pending(doctorId, Region.IN, NOW.minusSeconds(60))
+                .withProfile("LIC-1", java.util.Set.of(), java.util.Set.of(), java.util.Set.of(), null, NOW.minusSeconds(30));
         DoctorRepository repository = mock(DoctorRepository.class);
         when(repository.findById(doctorId)).thenReturn(Optional.of(pending));
         LicenceVerificationPort licenceVerificationPort = mock(LicenceVerificationPort.class);

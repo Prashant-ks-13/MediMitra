@@ -1,5 +1,6 @@
 package com.medimitra.providerdirectory.infrastructure.persistence;
 
+import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
 import com.medimitra.providerdirectory.application.port.DoctorRepository;
 import com.medimitra.providerdirectory.domain.Doctor;
@@ -34,15 +35,18 @@ public class JpaDoctorRepository implements DoctorRepository {
 
     @Override
     public void save(Doctor doctor) {
+        Money fee = doctor.consultationFee();
         jpaRepository.save(new DoctorJpaEntity(
                 doctor.id(), doctor.region().name(), doctor.licenceNumber(), doctor.specialties(), doctor.clinicIds(), doctor.languages(),
-                doctor.status().name(), doctor.rejectionReason(), doctor.createdAt(), doctor.updatedAt()));
+                fee == null ? null : fee.amountMinor(), fee == null ? null : fee.currency(), doctor.status().name(), doctor.rejectionReason(),
+                doctor.createdAt(), doctor.updatedAt()));
     }
 
     private static Doctor toDomain(DoctorJpaEntity entity) {
+        Money fee = entity.getConsultationFeeMinor() == null ? null : new Money(entity.getConsultationFeeMinor(), entity.getConsultationFeeCurrency());
         return new Doctor(
                 entity.getId(), Region.valueOf(entity.getRegion()), entity.getLicenceNumber(), entity.getSpecialties(), entity.getClinicIds(),
-                entity.getLanguages(), VerificationStatus.valueOf(entity.getStatus()), entity.getRejectionReason(), entity.getCreatedAt(),
+                entity.getLanguages(), fee, VerificationStatus.valueOf(entity.getStatus()), entity.getRejectionReason(), entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }
 }

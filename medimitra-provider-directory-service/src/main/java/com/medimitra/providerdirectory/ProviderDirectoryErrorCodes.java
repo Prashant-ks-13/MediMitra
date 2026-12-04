@@ -19,4 +19,6 @@ public final class ProviderDirectoryErrorCodes {
     public static final ErrorCode DUPLICATE_TEST_CODE = new ErrorCode("MM-PRV-409-DUPLICATE_TEST_CODE");
     /** Thrown when a {@code LabPanel} references a test code that doesn't exist (or isn't itself a plain test) in the same lab's catalogue. */
     public static final ErrorCode UNKNOWN_TEST_CODE = new ErrorCode("MM-PRV-404-UNKNOWN_TEST_CODE");
+    /** Thrown when exactly one of {@code consultationFeeMinor}/{@code consultationFeeCurrency} is given — both or neither. */
+    public static final ErrorCode INCONSISTENT_CONSULTATION_FEE = new ErrorCode("MM-PRV-400-INCONSISTENT_CONSULTATION_FEE");
 }

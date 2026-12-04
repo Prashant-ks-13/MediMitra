@@ -26,6 +26,10 @@ class DoctorJpaEntity {
 
     private String licenceNumber;
 
+    private Long consultationFeeMinor;
+
+    private String consultationFeeCurrency;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "doctor_specialty", joinColumns = @JoinColumn(name = "doctor_id"))
     @Column(name = "specialty")
@@ -63,6 +67,8 @@ class DoctorJpaEntity {
             Set<String> specialties,
             Set<UUID> clinicIds,
             Set<String> languages,
+            Long consultationFeeMinor,
+            String consultationFeeCurrency,
             String status,
             String rejectionReason,
             Instant createdAt,
@@ -73,6 +79,8 @@ class DoctorJpaEntity {
         this.specialties = new HashSet<>(specialties);
         this.clinicIds = new HashSet<>(clinicIds);
         this.languages = new HashSet<>(languages);
+        this.consultationFeeMinor = consultationFeeMinor;
+        this.consultationFeeCurrency = consultationFeeCurrency;
         this.status = status;
         this.rejectionReason = rejectionReason;
         this.createdAt = createdAt;
@@ -89,6 +97,14 @@ class DoctorJpaEntity {
 
     String getLicenceNumber() {
         return licenceNumber;
+    }
+
+    Long getConsultationFeeMinor() {
+        return consultationFeeMinor;
+    }
+
+    String getConsultationFeeCurrency() {
+        return consultationFeeCurrency;
     }
 
     Set<String> getSpecialties() {
