@@ -9,8 +9,12 @@ import com.medimitra.providerdirectory.application.ClinicService;
 import com.medimitra.providerdirectory.application.DoctorOnboardingService;
 import com.medimitra.providerdirectory.application.DoctorProfileService;
 import com.medimitra.providerdirectory.application.DoctorVerificationService;
+import com.medimitra.providerdirectory.application.LabService;
+import com.medimitra.providerdirectory.application.LabTestItemService;
 import com.medimitra.providerdirectory.application.port.ClinicRepository;
 import com.medimitra.providerdirectory.application.port.DoctorRepository;
+import com.medimitra.providerdirectory.application.port.LabRepository;
+import com.medimitra.providerdirectory.application.port.LabTestItemRepository;
 import com.medimitra.providerdirectory.application.port.LicenceVerificationPort;
 import com.medimitra.providerdirectory.infrastructure.licence.StructuralLicenceVerificationPort;
 import com.medimitra.providerdirectory.infrastructure.messaging.UserRegisteredConsumer;
@@ -55,6 +59,16 @@ public class ProviderDirectoryConfiguration {
     @Bean
     public ClinicService clinicService(ClinicRepository repository, ClockProvider clockProvider, IdGenerator idGenerator) {
         return new ClinicService(repository, clockProvider, idGenerator);
+    }
+
+    @Bean
+    public LabService labService(LabRepository repository, ClockProvider clockProvider, IdGenerator idGenerator) {
+        return new LabService(repository, clockProvider, idGenerator);
+    }
+
+    @Bean
+    public LabTestItemService labTestItemService(LabRepository labRepository, LabTestItemRepository repository) {
+        return new LabTestItemService(labRepository, repository);
     }
 
     @Bean
