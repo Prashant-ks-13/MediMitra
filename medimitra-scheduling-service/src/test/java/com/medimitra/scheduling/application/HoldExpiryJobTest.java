@@ -51,7 +51,7 @@ class HoldExpiryJobTest {
         SlotRepository slotRepository = mock(SlotRepository.class);
         when(slotRepository.findExpiredHolds(NOW)).thenReturn(List.of(slot));
         Appointment appointment = Appointment.hold(
-                appointmentId, slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, NOW.minusSeconds(900));
+                appointmentId, slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN, NOW.minusSeconds(900));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findBySlotIdAndHoldId(slotId, holdId)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
@@ -71,7 +71,7 @@ class HoldExpiryJobTest {
         SlotRepository slotRepository = mock(SlotRepository.class);
         when(slotRepository.findExpiredHolds(NOW)).thenReturn(List.of(slot));
         Appointment cancelled = Appointment
-                .hold(UUID.randomUUID(), slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, NOW.minusSeconds(900))
+                .hold(UUID.randomUUID(), slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN, NOW.minusSeconds(900))
                 .cancel("patient request", NOW.minusSeconds(300));
         AppointmentRepository appointmentRepository = mock(AppointmentRepository.class);
         when(appointmentRepository.findBySlotIdAndHoldId(slotId, holdId)).thenReturn(Optional.of(cancelled));

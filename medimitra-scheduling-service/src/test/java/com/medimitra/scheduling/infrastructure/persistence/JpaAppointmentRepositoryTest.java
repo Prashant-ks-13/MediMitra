@@ -33,7 +33,7 @@ class JpaAppointmentRepositoryTest {
     void savePersistsEveryFieldAndFindByIdReturnsIt() {
         JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", "CARD", Region.IN,
                 Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(appointment);
 
@@ -47,7 +47,7 @@ class JpaAppointmentRepositoryTest {
     void saveOverwritesAnExistingAppointmentOnCancel() {
         JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(appointment);
 
@@ -72,7 +72,7 @@ class JpaAppointmentRepositoryTest {
         UUID slotId = UUID.randomUUID();
         UUID holdId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                UUID.randomUUID(), slotId, holdId, UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(appointment);
 
@@ -87,7 +87,7 @@ class JpaAppointmentRepositoryTest {
         JpaAppointmentRepository repository = new JpaAppointmentRepository(jpaRepository);
         UUID slotId = UUID.randomUUID();
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), slotId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN,
+                UUID.randomUUID(), slotId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN,
                 Instant.parse("2026-01-05T09:00:00Z"));
         repository.save(appointment);
 

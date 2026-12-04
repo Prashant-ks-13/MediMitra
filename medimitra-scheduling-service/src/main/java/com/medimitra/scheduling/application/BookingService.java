@@ -63,7 +63,7 @@ public class BookingService {
 
     @RequiresConsent(action = "BOOK_ON_BEHALF", patientIdParam = "patientId")
     @Transactional
-    public Appointment hold(UUID patientId, UUID bookedBy, UUID slotId, Region region, String mode) {
+    public Appointment hold(UUID patientId, UUID bookedBy, UUID slotId, Region region, String mode, String preferredMethod) {
         Instant now = clockProvider.now();
         UUID holdId = idGenerator.newId();
         Instant heldUntil = now.plus(holdTtl);
@@ -73,7 +73,7 @@ public class BookingService {
         Slot slot = slotRepository
                 .findById(slotId)
                 .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no slot " + slotId));
-        Appointment appointment = Appointment.hold(idGenerator.newId(), slotId, holdId, patientId, bookedBy, mode, region, now);
+        Appointment appointment = Appointment.hold(idGenerator.newId(), slotId, holdId, patientId, bookedBy, mode, preferredMethod, region, now);
         appointmentRepository.save(appointment);
         eventPublisher.publish(EventEnvelope.<AppointmentBookedV1>builder()
                 .eventId(idGenerator.newId())
@@ -86,6 +86,13 @@ public class BookingService {
                 .payload(new AppointmentBookedV1(appointment.id(), slotId, patientId, slot.doctorId(), bookedBy, mode, heldUntil, now))
                 .build());
         return appointment;
+    }
+
+    /** {@code GET /appointments/{id}} — open to any authenticated caller, same reasoning as slot availability (not protected health data); the Booking Saga Orchestrator's own synchronous lookup for {@code preferredMethod}. */
+    public Appointment getAppointment(UUID appointmentId) {
+        return appointmentRepository
+                .findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException(SchedulingErrorCodes.APPOINTMENT_NOT_FOUND, "no appointment " + appointmentId));
     }
 
     @Transactional

@@ -37,14 +37,14 @@ public class JpaAppointmentRepository implements AppointmentRepository {
     public void save(Appointment appointment) {
         jpaRepository.save(new AppointmentJpaEntity(
                 appointment.id(), appointment.slotId(), appointment.holdId(), appointment.patientId(), appointment.bookedBy(),
-                appointment.mode(), appointment.region().name(), appointment.status().name(), appointment.cancelledReason(),
-                appointment.createdAt(), appointment.updatedAt()));
+                appointment.mode(), appointment.preferredMethod(), appointment.region().name(), appointment.status().name(),
+                appointment.cancelledReason(), appointment.createdAt(), appointment.updatedAt()));
     }
 
     private static Appointment toDomain(AppointmentJpaEntity entity) {
         return new Appointment(
                 entity.getId(), entity.getSlotId(), entity.getHoldId(), entity.getPatientId(), entity.getBookedBy(), entity.getMode(),
-                Region.valueOf(entity.getRegion()), AppointmentStatus.valueOf(entity.getStatus()), entity.getCancelledReason(),
-                entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getPreferredMethod(), Region.valueOf(entity.getRegion()), AppointmentStatus.valueOf(entity.getStatus()),
+                entity.getCancelledReason(), entity.getCreatedAt(), entity.getUpdatedAt());
     }
 }

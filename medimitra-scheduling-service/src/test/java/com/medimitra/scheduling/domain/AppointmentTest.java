@@ -21,9 +21,10 @@ class AppointmentTest {
         UUID bookedBy = UUID.randomUUID();
         Instant now = Instant.parse("2026-01-05T09:00:00Z");
 
-        Appointment appointment = Appointment.hold(id, slotId, holdId, patientId, bookedBy, "VIDEO", Region.IN, now);
+        Appointment appointment = Appointment.hold(id, slotId, holdId, patientId, bookedBy, "VIDEO", "UPI", Region.IN, now);
 
         assertEquals(AppointmentStatus.PENDING_PAYMENT, appointment.status());
+        assertEquals("UPI", appointment.preferredMethod());
         assertNull(appointment.cancelledReason());
         assertEquals(now, appointment.createdAt());
         assertEquals(now, appointment.updatedAt());
@@ -35,7 +36,7 @@ class AppointmentTest {
         Instant createdAt = Instant.parse("2026-01-05T09:00:00Z");
         Instant cancelledAt = Instant.parse("2026-01-05T09:05:00Z");
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, createdAt);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN, createdAt);
 
         Appointment cancelled = appointment.cancel("patient request", cancelledAt);
 
@@ -52,7 +53,7 @@ class AppointmentTest {
         Instant createdAt = Instant.parse("2026-01-05T09:00:00Z");
         Instant expiredAt = Instant.parse("2026-01-05T09:10:00Z");
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, createdAt);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN, createdAt);
 
         Appointment expired = appointment.expire(expiredAt);
 
@@ -70,7 +71,7 @@ class AppointmentTest {
         Instant createdAt = Instant.parse("2026-01-05T09:00:00Z");
         Instant confirmedAt = Instant.parse("2026-01-05T09:02:00Z");
         Appointment appointment = Appointment.hold(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", Region.IN, createdAt);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "VIDEO", null, Region.IN, createdAt);
 
         Appointment confirmed = appointment.confirm(confirmedAt);
 

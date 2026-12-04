@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/v1/appointments} — authorization for {@code book} is entirely {@code @RequiresConsent} on {@link BookingService}, not checked here. */
+/** {@code /api/v1/appointments} — authorization for {@code book} is entirely {@code @RequiresConsent} on {@link BookingService}, not checked here; {@code GET} is open to any authenticated caller (not protected health data). */
 @RestController
 @RequestMapping("/api/v1/appointments")
 public class AppointmentController {
@@ -30,9 +31,16 @@ public class AppointmentController {
     @Idempotent
     @ResponseStatus(HttpStatus.CREATED)
     public AppointmentResponse book(@Valid @RequestBody BookAppointmentRequest request) {
-        Appointment appointment =
-                service.hold(request.patientId(), currentPrincipal().subject().value(), request.slotId(), currentPrincipal().region(), request.mode());
+        Appointment appointment = service.hold(
+                request.patientId(), currentPrincipal().subject().value(), request.slotId(), currentPrincipal().region(), request.mode(),
+                request.preferredMethod());
         return AppointmentResponse.from(appointment);
+    }
+
+    /** The Booking Saga Orchestrator's own synchronous lookup for {@code preferredMethod} (README section 10.5's pricing/method lookup pattern). */
+    @GetMapping("/{id}")
+    public AppointmentResponse get(@PathVariable UUID id) {
+        return AppointmentResponse.from(service.getAppointment(id));
     }
 
     @PostMapping("/{id}/cancel")

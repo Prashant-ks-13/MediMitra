@@ -48,7 +48,7 @@ class BookingServiceConsentEnforcementTest {
         // No slot exists, so this still fails — but past the consent gate, not at it.
         assertThrows(
                 RuntimeException.class,
-                () -> bookingService.hold(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Region.IN, "VIDEO"));
+                () -> bookingService.hold(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Region.IN, "VIDEO", null));
     }
 
     @Test
@@ -58,7 +58,7 @@ class BookingServiceConsentEnforcementTest {
 
         ConsentRequiredException exception = assertThrows(
                 ConsentRequiredException.class,
-                () -> bookingService.hold(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Region.IN, "VIDEO"));
+                () -> bookingService.hold(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Region.IN, "VIDEO", null));
         assertTrue(exception.getMessage().contains("BOOK_ON_BEHALF"));
     }
 

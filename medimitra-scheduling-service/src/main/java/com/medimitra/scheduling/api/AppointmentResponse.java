@@ -11,6 +11,7 @@ public record AppointmentResponse(
         UUID patientId,
         UUID bookedBy,
         String mode,
+        String preferredMethod,
         AppointmentStatus status,
         String cancelledReason,
         Instant createdAt,
@@ -19,6 +20,7 @@ public record AppointmentResponse(
     public static AppointmentResponse from(Appointment appointment) {
         return new AppointmentResponse(
                 appointment.id(), appointment.slotId(), appointment.patientId(), appointment.bookedBy(), appointment.mode(),
-                appointment.status(), appointment.cancelledReason(), appointment.createdAt(), appointment.updatedAt());
+                appointment.preferredMethod(), appointment.status(), appointment.cancelledReason(), appointment.createdAt(),
+                appointment.updatedAt());
     }
 }

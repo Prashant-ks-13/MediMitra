@@ -30,6 +30,8 @@ class AppointmentJpaEntity {
     @Column(nullable = false)
     private String mode;
 
+    private String preferredMethod;
+
     @Column(nullable = false)
     private String region;
 
@@ -55,6 +57,7 @@ class AppointmentJpaEntity {
             UUID patientId,
             UUID bookedBy,
             String mode,
+            String preferredMethod,
             String region,
             String status,
             String cancelledReason,
@@ -66,6 +69,7 @@ class AppointmentJpaEntity {
         this.patientId = patientId;
         this.bookedBy = bookedBy;
         this.mode = mode;
+        this.preferredMethod = preferredMethod;
         this.region = region;
         this.status = status;
         this.cancelledReason = cancelledReason;
@@ -95,6 +99,10 @@ class AppointmentJpaEntity {
 
     String getMode() {
         return mode;
+    }
+
+    String getPreferredMethod() {
+        return preferredMethod;
     }
 
     String getRegion() {
