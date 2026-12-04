@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.medimitra.bookingsaga.application.port.ConfirmRejectedException;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
 import com.medimitra.bookingsaga.application.port.PaymentOutcome;
+import com.medimitra.bookingsaga.application.port.ProviderDirectoryClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.domain.BookingSaga;
@@ -41,9 +42,20 @@ class BookingSagaOrchestratorTest {
 
     private BookingSagaOrchestrator orchestrator(
             SagaRepository sagaRepository, PaymentClient paymentClient, SchedulingClient schedulingClient, EventPublisher eventPublisher) {
+        ProviderDirectoryClient providerDirectoryClient = mock(ProviderDirectoryClient.class);
+        when(providerDirectoryClient.findConsultationFee(any())).thenReturn(Optional.empty());
+        return orchestrator(sagaRepository, paymentClient, schedulingClient, providerDirectoryClient, eventPublisher);
+    }
+
+    private BookingSagaOrchestrator orchestrator(
+            SagaRepository sagaRepository,
+            PaymentClient paymentClient,
+            SchedulingClient schedulingClient,
+            ProviderDirectoryClient providerDirectoryClient,
+            EventPublisher eventPublisher) {
         return new BookingSagaOrchestrator(
-                sagaRepository, paymentClient, schedulingClient, eventPublisher, clockProvider, new RandomIdGenerator(), PLACEHOLDER_AMOUNT,
-                "UPI");
+                sagaRepository, paymentClient, schedulingClient, providerDirectoryClient, eventPublisher, clockProvider,
+                new RandomIdGenerator(), PLACEHOLDER_AMOUNT, "UPI");
     }
 
     private EventEnvelope<AppointmentBookedV1> bookedEvent(UUID appointmentId) {
@@ -102,6 +114,44 @@ class BookingSagaOrchestratorTest {
         verify(sagaRepository).save(argThat(saga -> saga.appointmentId().equals(appointmentId)
                 && saga.paymentId().equals(paymentId)
                 && saga.status() == SagaStatus.PAYMENT_CREATED));
+    }
+
+    @Test
+    void startUsesTheDoctorsRealConsultationFeeWhenProviderDirectoryHasOne() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Money realFee = new Money(75_000, "INR");
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.empty());
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.createPayment(eq(appointmentId), eq(realFee), eq("UPI"))).thenReturn(paymentId);
+        ProviderDirectoryClient providerDirectoryClient = mock(ProviderDirectoryClient.class);
+        when(providerDirectoryClient.findConsultationFee(any())).thenReturn(Optional.of(realFee));
+        BookingSagaOrchestrator orchestrator =
+                orchestrator(sagaRepository, paymentClient, mock(SchedulingClient.class), providerDirectoryClient, mock(EventPublisher.class));
+
+        orchestrator.start(bookedEvent(appointmentId));
+
+        verify(paymentClient).createPayment(appointmentId, realFee, "UPI");
+        verify(sagaRepository).save(argThat(saga -> saga.amount().equals(realFee)));
+    }
+
+    @Test
+    void startFallsBackToThePlaceholderWhenProviderDirectoryHasNoFee() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.empty());
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.createPayment(eq(appointmentId), eq(PLACEHOLDER_AMOUNT), eq("UPI"))).thenReturn(paymentId);
+        ProviderDirectoryClient providerDirectoryClient = mock(ProviderDirectoryClient.class);
+        when(providerDirectoryClient.findConsultationFee(any())).thenReturn(Optional.empty());
+        BookingSagaOrchestrator orchestrator =
+                orchestrator(sagaRepository, paymentClient, mock(SchedulingClient.class), providerDirectoryClient, mock(EventPublisher.class));
+
+        orchestrator.start(bookedEvent(appointmentId));
+
+        verify(paymentClient).createPayment(appointmentId, PLACEHOLDER_AMOUNT, "UPI");
     }
 
     @Test

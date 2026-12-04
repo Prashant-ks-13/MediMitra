@@ -8,6 +8,7 @@ public class BookingSagaProperties {
 
     private final Scheduling scheduling = new Scheduling();
     private final Payment payment = new Payment();
+    private final ProviderDirectory providerDirectory = new ProviderDirectory();
     private final Pricing pricing = new Pricing();
     private final Recovery recovery = new Recovery();
 
@@ -17,6 +18,10 @@ public class BookingSagaProperties {
 
     public Payment getPayment() {
         return payment;
+    }
+
+    public ProviderDirectory getProviderDirectory() {
+        return providerDirectory;
     }
 
     public Pricing getPricing() {
@@ -69,7 +74,28 @@ public class BookingSagaProperties {
         }
     }
 
-    /** Provider Directory (doctor pricing) doesn't exist yet — a deliberate placeholder (README section 10.5), not a real price source. */
+    public static class ProviderDirectory {
+        private String baseUrl;
+        private String audience;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+    }
+
+    /** Fallback only now that Provider Directory has a real {@code consultationFee} — used when a doctor hasn't set one yet (README section 10.5). */
     public static class Pricing {
         private long amountMinor = 50_000;
         private String currency = "INR";

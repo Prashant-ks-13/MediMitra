@@ -36,8 +36,10 @@ medimitra:
     payment:
       base-url: http://localhost:8090
       audience: medimitra-payment
-    # Provider Directory (doctor pricing) doesn't exist yet - this is a deliberate placeholder
-    # used only to create a payment intent, until a real price lookup is wired in (README section 10.5).
+    provider-directory:
+      base-url: http://localhost:8087
+      audience: medimitra-provider-directory
+    # Fallback only - used when a doctor hasn't set their own consultationFee yet (README section 10.5).
     pricing:
       amount-minor: 50000
       currency: INR

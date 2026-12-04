@@ -3,6 +3,7 @@ package com.medimitra.bookingsaga.application;
 import com.medimitra.bookingsaga.application.port.ConfirmRejectedException;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
 import com.medimitra.bookingsaga.application.port.PaymentOutcome;
+import com.medimitra.bookingsaga.application.port.ProviderDirectoryClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.domain.BookingSaga;
@@ -36,6 +37,7 @@ public class BookingSagaOrchestrator {
     private final SagaRepository sagaRepository;
     private final PaymentClient paymentClient;
     private final SchedulingClient schedulingClient;
+    private final ProviderDirectoryClient providerDirectoryClient;
     private final EventPublisher eventPublisher;
     private final ClockProvider clockProvider;
     private final IdGenerator idGenerator;
@@ -46,6 +48,7 @@ public class BookingSagaOrchestrator {
             SagaRepository sagaRepository,
             PaymentClient paymentClient,
             SchedulingClient schedulingClient,
+            ProviderDirectoryClient providerDirectoryClient,
             EventPublisher eventPublisher,
             ClockProvider clockProvider,
             IdGenerator idGenerator,
@@ -54,6 +57,7 @@ public class BookingSagaOrchestrator {
         this.sagaRepository = sagaRepository;
         this.paymentClient = paymentClient;
         this.schedulingClient = schedulingClient;
+        this.providerDirectoryClient = providerDirectoryClient;
         this.eventPublisher = eventPublisher;
         this.clockProvider = clockProvider;
         this.idGenerator = idGenerator;
@@ -68,6 +72,9 @@ public class BookingSagaOrchestrator {
      * (README section 10.6's "resumes the last incomplete, idempotent step"); the real idempotency
      * guarantee is {@link PaymentClient#createPayment}'s underlying {@code Idempotency-Key}, keyed
      * deterministically by {@code appointmentId} in the adapter, so even a duplicate call here is safe.
+     * The amount charged is the doctor's own {@code consultationFee} from Provider Directory when
+     * they've set one; falls back to the placeholder (payment method is still always the
+     * placeholder — no real checkout/method-selection flow exists yet) when they haven't.
      */
     @Transactional
     public void start(EventEnvelope<AppointmentBookedV1> event) {
@@ -75,9 +82,10 @@ public class BookingSagaOrchestrator {
         if (sagaRepository.findByAppointmentId(payload.appointmentId()).isPresent()) {
             return;
         }
-        UUID paymentId = paymentClient.createPayment(payload.appointmentId(), placeholderAmount, placeholderMethod);
+        Money amount = providerDirectoryClient.findConsultationFee(payload.doctorId()).orElse(placeholderAmount);
+        UUID paymentId = paymentClient.createPayment(payload.appointmentId(), amount, placeholderMethod);
         Instant now = clockProvider.now();
-        sagaRepository.save(BookingSaga.create(idGenerator.newId(), payload.appointmentId(), paymentId, placeholderAmount, event.region(), now));
+        sagaRepository.save(BookingSaga.create(idGenerator.newId(), payload.appointmentId(), paymentId, amount, event.region(), now));
     }
 
     /**
