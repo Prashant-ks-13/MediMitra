@@ -3,9 +3,11 @@ package com.medimitra.bookingsaga.config;
 import com.medimitra.bookingsaga.application.BookingSagaOrchestrator;
 import com.medimitra.bookingsaga.application.SagaRecoveryJob;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
+import com.medimitra.bookingsaga.application.port.ProviderDirectoryClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.infrastructure.client.RestPaymentClient;
+import com.medimitra.bookingsaga.infrastructure.client.RestProviderDirectoryClient;
 import com.medimitra.bookingsaga.infrastructure.client.RestSchedulingClient;
 import com.medimitra.bookingsaga.infrastructure.messaging.AppointmentBookedConsumer;
 import com.medimitra.bookingsaga.infrastructure.messaging.AppointmentBookedKafkaListener;
@@ -45,17 +47,25 @@ public class BookingSagaConfiguration {
     }
 
     @Bean
+    public ProviderDirectoryClient providerDirectoryClient(
+            RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, BookingSagaProperties properties) {
+        BookingSagaProperties.ProviderDirectory config = properties.getProviderDirectory();
+        return new RestProviderDirectoryClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
+    }
+
+    @Bean
     public BookingSagaOrchestrator bookingSagaOrchestrator(
             SagaRepository sagaRepository,
             PaymentClient paymentClient,
             SchedulingClient schedulingClient,
+            ProviderDirectoryClient providerDirectoryClient,
             EventPublisher eventPublisher,
             ClockProvider clockProvider,
             IdGenerator idGenerator,
             BookingSagaProperties properties) {
         BookingSagaProperties.Pricing pricing = properties.getPricing();
         return new BookingSagaOrchestrator(
-                sagaRepository, paymentClient, schedulingClient, eventPublisher, clockProvider, idGenerator,
+                sagaRepository, paymentClient, schedulingClient, providerDirectoryClient, eventPublisher, clockProvider, idGenerator,
                 new Money(pricing.getAmountMinor(), pricing.getCurrency()), pricing.getMethod());
     }
 

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.medimitra.bookingsaga.application.port.PaymentClient;
 import com.medimitra.bookingsaga.application.port.PaymentOutcome;
+import com.medimitra.bookingsaga.application.port.ProviderDirectoryClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.domain.BookingSaga;
@@ -36,8 +37,8 @@ class SagaRecoveryJobTest {
 
     private BookingSagaOrchestrator orchestrator(SagaRepository sagaRepository, PaymentClient paymentClient, SchedulingClient schedulingClient) {
         return new BookingSagaOrchestrator(
-                sagaRepository, paymentClient, schedulingClient, mock(EventPublisher.class), clockProvider, new RandomIdGenerator(),
-                PLACEHOLDER_AMOUNT, "UPI");
+                sagaRepository, paymentClient, schedulingClient, mock(ProviderDirectoryClient.class), mock(EventPublisher.class), clockProvider,
+                new RandomIdGenerator(), PLACEHOLDER_AMOUNT, "UPI");
     }
 
     @Test
