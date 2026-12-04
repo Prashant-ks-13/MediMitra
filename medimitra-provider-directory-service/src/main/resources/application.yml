@@ -1,0 +1,41 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: medimitra-provider-directory-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medimitra_provider_directory
+    username: medimitra
+    password: medimitra
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+medimitra:
+  # Placeholder cell config; each deployed cell overrides these for its own Keycloak realm.
+  security:
+    issuer: https://auth.in.medimitra.dev
+    jwks-uri: https://auth.in.medimitra.dev/.well-known/jwks.json
+    audience: medimitra-provider-directory
+    region: IN
+    service-token:
+      token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
+      client-id: provider-directory-service
+      client-secret: changeme
+
+  messaging:
+    relay:
+      fixed-delay-ms: 2000
+
+  provider-directory:
+    topics:
+      user-registered: medimitra.in.user.registered.v1
+      user-registered-group: medimitra-provider-directory-user-registered
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
