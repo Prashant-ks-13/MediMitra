@@ -73,8 +73,9 @@ public class BookingSagaOrchestrator {
      * guarantee is {@link PaymentClient#createPayment}'s underlying {@code Idempotency-Key}, keyed
      * deterministically by {@code appointmentId} in the adapter, so even a duplicate call here is safe.
      * The amount charged is the doctor's own {@code consultationFee} from Provider Directory when
-     * they've set one; falls back to the placeholder (payment method is still always the
-     * placeholder — no real checkout/method-selection flow exists yet) when they haven't.
+     * they've set one, falling back to the placeholder otherwise; the method is the patient's own
+     * {@code preferredMethod} from Scheduling when they expressed one at booking time, falling
+     * back to the placeholder otherwise too.
      */
     @Transactional
     public void start(EventEnvelope<AppointmentBookedV1> event) {
@@ -83,7 +84,8 @@ public class BookingSagaOrchestrator {
             return;
         }
         Money amount = providerDirectoryClient.findConsultationFee(payload.doctorId()).orElse(placeholderAmount);
-        UUID paymentId = paymentClient.createPayment(payload.appointmentId(), amount, placeholderMethod);
+        String method = schedulingClient.findPreferredMethod(payload.appointmentId()).orElse(placeholderMethod);
+        UUID paymentId = paymentClient.createPayment(payload.appointmentId(), amount, method);
         Instant now = clockProvider.now();
         sagaRepository.save(BookingSaga.create(idGenerator.newId(), payload.appointmentId(), paymentId, amount, event.region(), now));
     }

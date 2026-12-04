@@ -155,6 +155,40 @@ class BookingSagaOrchestratorTest {
     }
 
     @Test
+    void startUsesThePatientsRealPreferredMethodWhenSchedulingHasOne() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.empty());
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.createPayment(eq(appointmentId), eq(PLACEHOLDER_AMOUNT), eq("CARD"))).thenReturn(paymentId);
+        SchedulingClient schedulingClient = mock(SchedulingClient.class);
+        when(schedulingClient.findPreferredMethod(appointmentId)).thenReturn(Optional.of("CARD"));
+        BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, schedulingClient, mock(EventPublisher.class));
+
+        orchestrator.start(bookedEvent(appointmentId));
+
+        verify(paymentClient).createPayment(appointmentId, PLACEHOLDER_AMOUNT, "CARD");
+    }
+
+    @Test
+    void startFallsBackToThePlaceholderMethodWhenSchedulingHasNoPreference() {
+        UUID appointmentId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        SagaRepository sagaRepository = mock(SagaRepository.class);
+        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.empty());
+        PaymentClient paymentClient = mock(PaymentClient.class);
+        when(paymentClient.createPayment(eq(appointmentId), eq(PLACEHOLDER_AMOUNT), eq("UPI"))).thenReturn(paymentId);
+        SchedulingClient schedulingClient = mock(SchedulingClient.class);
+        when(schedulingClient.findPreferredMethod(appointmentId)).thenReturn(Optional.empty());
+        BookingSagaOrchestrator orchestrator = orchestrator(sagaRepository, paymentClient, schedulingClient, mock(EventPublisher.class));
+
+        orchestrator.start(bookedEvent(appointmentId));
+
+        verify(paymentClient).createPayment(appointmentId, PLACEHOLDER_AMOUNT, "UPI");
+    }
+
+    @Test
     void startIsANoOpWhenASagaAlreadyExistsForThisAppointment() {
         UUID appointmentId = UUID.randomUUID();
         SagaRepository sagaRepository = mock(SagaRepository.class);
