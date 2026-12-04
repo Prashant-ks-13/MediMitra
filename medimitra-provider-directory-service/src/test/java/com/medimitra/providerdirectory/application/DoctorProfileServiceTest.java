@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
 import com.medimitra.common.core.SystemClockProvider;
 import com.medimitra.common.core.exception.ConsentRequiredException;
@@ -32,9 +33,11 @@ class DoctorProfileServiceTest {
         when(repository.findById(doctorId)).thenReturn(Optional.of(pending));
         DoctorProfileService service = new DoctorProfileService(repository, clockProvider);
 
-        Doctor updated = service.completeProfile(doctorId, doctorId, "LIC-1", Set.of("CARDIOLOGY"), Set.of(), Set.of("en"));
+        Doctor updated =
+                service.completeProfile(doctorId, doctorId, "LIC-1", Set.of("CARDIOLOGY"), Set.of(), Set.of("en"), new Money(50000, "INR"));
 
         assertEquals("LIC-1", updated.licenceNumber());
+        assertEquals(new Money(50000, "INR"), updated.consultationFee());
     }
 
     @Test
@@ -47,7 +50,7 @@ class DoctorProfileServiceTest {
 
         assertThrows(
                 ConsentRequiredException.class,
-                () -> service.completeProfile(doctorId, UUID.randomUUID(), "LIC-1", Set.of(), Set.of(), Set.of()));
+                () -> service.completeProfile(doctorId, UUID.randomUUID(), "LIC-1", Set.of(), Set.of(), Set.of(), null));
     }
 
     @Test

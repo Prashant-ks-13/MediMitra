@@ -1,7 +1,10 @@
 package com.medimitra.providerdirectory.api;
 
 import com.medimitra.common.contracts.PageResponse;
+import com.medimitra.common.core.Money;
+import com.medimitra.common.core.exception.DomainValidationException;
 import com.medimitra.common.security.AuthenticatedPrincipal;
+import com.medimitra.providerdirectory.ProviderDirectoryErrorCodes;
 import com.medimitra.providerdirectory.application.DoctorProfileService;
 import com.medimitra.providerdirectory.application.DoctorVerificationService;
 import com.medimitra.providerdirectory.application.ProviderSearchService;
@@ -61,8 +64,20 @@ public class DoctorController {
     @PutMapping("/{id}/profile")
     public DoctorResponse completeProfile(@PathVariable UUID id, @Valid @RequestBody CompleteDoctorProfileRequest request) {
         Doctor updated = profileService.completeProfile(
-                id, currentUserId(), request.licenceNumber(), request.specialties(), request.clinicIds(), request.languages());
+                id, currentUserId(), request.licenceNumber(), request.specialties(), request.clinicIds(), request.languages(),
+                toConsultationFee(request));
         return DoctorResponse.from(updated);
+    }
+
+    private static Money toConsultationFee(CompleteDoctorProfileRequest request) {
+        if (request.consultationFeeMinor() == null && request.consultationFeeCurrency() == null) {
+            return null;
+        }
+        if (request.consultationFeeMinor() == null || request.consultationFeeCurrency() == null) {
+            throw new DomainValidationException(
+                    ProviderDirectoryErrorCodes.INCONSISTENT_CONSULTATION_FEE, "consultationFeeMinor and consultationFeeCurrency must be given together");
+        }
+        return new Money(request.consultationFeeMinor(), request.consultationFeeCurrency());
     }
 
     @PostMapping("/{id}/verify")
