@@ -1,0 +1,44 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: medimitra-lab-order-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medimitra_lab_order
+    username: medimitra
+    password: medimitra
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+medimitra:
+  # Placeholder cell config; each deployed cell overrides these for its own Keycloak realm.
+  security:
+    issuer: https://auth.in.medimitra.dev
+    jwks-uri: https://auth.in.medimitra.dev/.well-known/jwks.json
+    audience: medimitra-lab-order
+    region: IN
+    service-token:
+      token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
+      client-id: lab-order-service
+      client-secret: changeme
+    payment-verification:
+      base-url: http://localhost:8090
+      audience: medimitra-payment
+
+  messaging:
+    relay:
+      fixed-delay-ms: 2000
+
+  lab-order:
+    provider-directory:
+      base-url: http://localhost:8087
+      audience: medimitra-provider-directory
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
