@@ -61,14 +61,14 @@ class JpaSearchIndexAdapterTest {
         saveClinic(mumbaiClinic, "Mumbai");
         Doctor verifiedCardiologist = Doctor
                 .pending(UUID.randomUUID(), Region.IN, NOW)
-                .withProfile("LIC-1", Set.of("CARDIOLOGY"), Set.of(mumbaiClinic), Set.of("en"), NOW)
+                .withProfile("LIC-1", Set.of("CARDIOLOGY"), Set.of(mumbaiClinic), Set.of("en"), null, NOW)
                 .verify(NOW);
         Doctor pendingCardiologist = Doctor
                 .pending(UUID.randomUUID(), Region.IN, NOW)
-                .withProfile("LIC-2", Set.of("CARDIOLOGY"), Set.of(mumbaiClinic), Set.of("en"), NOW);
+                .withProfile("LIC-2", Set.of("CARDIOLOGY"), Set.of(mumbaiClinic), Set.of("en"), null, NOW);
         Doctor verifiedDermatologistElsewhere = Doctor
                 .pending(UUID.randomUUID(), Region.IN, NOW)
-                .withProfile("LIC-3", Set.of("DERMATOLOGY"), Set.of(UUID.randomUUID()), Set.of("en"), NOW)
+                .withProfile("LIC-3", Set.of("DERMATOLOGY"), Set.of(UUID.randomUUID()), Set.of("en"), null, NOW)
                 .verify(NOW);
         saveDoctor(verifiedCardiologist);
         saveDoctor(pendingCardiologist);

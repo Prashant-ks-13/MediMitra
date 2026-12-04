@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
 import com.medimitra.providerdirectory.domain.Doctor;
 import java.time.Instant;
@@ -36,7 +37,9 @@ class JpaDoctorRepositoryTest {
         UUID clinicId = UUID.randomUUID();
         Doctor doctor = Doctor
                 .pending(UUID.randomUUID(), Region.IN, Instant.parse("2026-01-05T09:00:00Z"))
-                .withProfile("LIC-1", Set.of("CARDIOLOGY"), Set.of(clinicId), Set.of("en", "hi"), Instant.parse("2026-01-05T09:05:00Z"));
+                .withProfile(
+                        "LIC-1", Set.of("CARDIOLOGY"), Set.of(clinicId), Set.of("en", "hi"), new Money(50000, "INR"),
+                        Instant.parse("2026-01-05T09:05:00Z"));
         repository.save(doctor);
 
         Optional<Doctor> found = repository.findById(doctor.id());
