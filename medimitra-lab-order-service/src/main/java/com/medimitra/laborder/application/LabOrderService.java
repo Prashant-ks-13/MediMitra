@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -159,6 +160,60 @@ public class LabOrderService {
         LabOrder released = labOrder.cancel(reason, clockProvider.now());
         repository.save(released);
         return released;
+    }
+
+    /** README section 11.10/12.3: lab staff assigning a phlebotomist/walk-in slot, from either {@code PAID} or (after a rejected sample) {@code RECOLLECTION_NEEDED}. */
+    @PreAuthorize("hasRole('LAB_STAFF')")
+    @Transactional
+    public LabOrder assignCollection(UUID labOrderId, Instant collectionAt) {
+        LabOrder labOrder = find(labOrderId);
+        if (!labOrder.canScheduleCollection()) {
+            throw new InvalidStateTransitionException(
+                    LabOrderErrorCodes.NOT_READY_FOR_COLLECTION, "lab order " + labOrderId + " is not ready for collection scheduling");
+        }
+        LabOrder scheduled = labOrder.scheduleCollection(collectionAt, clockProvider.now());
+        repository.save(scheduled);
+        return scheduled;
+    }
+
+    /** README section 11.10/12.3: lab staff recording the sample as physically taken. */
+    @PreAuthorize("hasRole('LAB_STAFF')")
+    @Transactional
+    public LabOrder markCollected(UUID labOrderId, String sampleBarcode) {
+        LabOrder labOrder = find(labOrderId);
+        if (!labOrder.isCollectionScheduled()) {
+            throw new InvalidStateTransitionException(
+                    LabOrderErrorCodes.NOT_COLLECTION_SCHEDULED, "lab order " + labOrderId + " does not have a scheduled collection");
+        }
+        LabOrder collected = labOrder.collect(sampleBarcode, clockProvider.now());
+        repository.save(collected);
+        return collected;
+    }
+
+    /** README section 12.3: {@code SAMPLE_COLLECTED --> PROCESSING}, the lab accepting the sample it received in good condition. */
+    @PreAuthorize("hasRole('LAB_STAFF')")
+    @Transactional
+    public LabOrder receiveSample(UUID labOrderId) {
+        LabOrder labOrder = find(labOrderId);
+        if (!labOrder.isSampleCollected()) {
+            throw new InvalidStateTransitionException(LabOrderErrorCodes.NOT_SAMPLE_COLLECTED, "lab order " + labOrderId + " has no collected sample to receive");
+        }
+        LabOrder processing = labOrder.startProcessing(clockProvider.now());
+        repository.save(processing);
+        return processing;
+    }
+
+    /** README section 11.10/12.3: {@code SAMPLE_COLLECTED --> RECOLLECTION_NEEDED}, the lab rejecting what it received (e.g. hemolyzed, insufficient volume). */
+    @PreAuthorize("hasRole('LAB_STAFF')")
+    @Transactional
+    public LabOrder rejectSample(UUID labOrderId, String reason) {
+        LabOrder labOrder = find(labOrderId);
+        if (!labOrder.isSampleCollected()) {
+            throw new InvalidStateTransitionException(LabOrderErrorCodes.NOT_SAMPLE_COLLECTED, "lab order " + labOrderId + " has no collected sample to reject");
+        }
+        LabOrder rejected = labOrder.rejectSample(reason, clockProvider.now());
+        repository.save(rejected);
+        return rejected;
     }
 
     private LabOrder find(UUID labOrderId) {

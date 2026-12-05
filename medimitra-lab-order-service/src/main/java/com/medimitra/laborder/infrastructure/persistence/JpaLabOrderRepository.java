@@ -41,7 +41,7 @@ public class JpaLabOrderRepository implements LabOrderRepository {
                 labOrder.id(), labOrder.patientId(), labOrder.bookedBy(), labOrder.labId(), items, labOrder.collectionType(),
                 labOrder.collectionAt(), labOrder.priceSnapshot().amountMinor(), labOrder.priceSnapshot().currency(),
                 labOrder.preferredMethod(), labOrder.region().name(), labOrder.status().name(), labOrder.cancelledReason(),
-                labOrder.createdAt(), labOrder.updatedAt()));
+                labOrder.sampleBarcode(), labOrder.rejectionReason(), labOrder.createdAt(), labOrder.updatedAt()));
     }
 
     private static LabOrder toDomain(LabOrderJpaEntity entity) {
@@ -54,6 +54,7 @@ public class JpaLabOrderRepository implements LabOrderRepository {
                 entity.getId(), entity.getPatientId(), entity.getBookedBy(), entity.getLabId(), items, entity.getCollectionType(),
                 entity.getCollectionAt(), new Money(entity.getPriceSnapshotMinor(), entity.getPriceSnapshotCurrency()),
                 entity.getPreferredMethod(), Region.valueOf(entity.getRegion()), LabOrderStatus.valueOf(entity.getStatus()),
-                entity.getCancelledReason(), entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getCancelledReason(), entity.getSampleBarcode(), entity.getRejectionReason(), entity.getCreatedAt(),
+                entity.getUpdatedAt());
     }
 }

@@ -197,6 +197,115 @@ class LabOrderServiceTest {
     }
 
     @Test
+    void assignCollectionMovesToCollectionScheduled() {
+        UUID id = UUID.randomUUID();
+        LabOrder paid = bookedLabOrder(id, UUID.randomUUID()).markPaid(NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(paid));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        LabOrder scheduled = service.assignCollection(id, NOW.plusSeconds(3600));
+
+        assertEquals(LabOrderStatus.COLLECTION_SCHEDULED, scheduled.status());
+        assertEquals(NOW.plusSeconds(3600), scheduled.collectionAt());
+        verify(repository).save(scheduled);
+    }
+
+    @Test
+    void assignCollectionRejectsWhenNotPaidOrRecollectionNeeded() {
+        UUID id = UUID.randomUUID();
+        LabOrder booked = bookedLabOrder(id, UUID.randomUUID());
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(booked));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        assertThrows(InvalidStateTransitionException.class, () -> service.assignCollection(id, NOW.plusSeconds(3600)));
+    }
+
+    @Test
+    void markCollectedMovesToSampleCollected() {
+        UUID id = UUID.randomUUID();
+        LabOrder scheduled = bookedLabOrder(id, UUID.randomUUID()).markPaid(NOW.minusSeconds(60)).scheduleCollection(NOW, NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(scheduled));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        LabOrder collected = service.markCollected(id, "BC-1");
+
+        assertEquals(LabOrderStatus.SAMPLE_COLLECTED, collected.status());
+        assertEquals("BC-1", collected.sampleBarcode());
+        verify(repository).save(collected);
+    }
+
+    @Test
+    void markCollectedRejectsWhenNoCollectionIsScheduled() {
+        UUID id = UUID.randomUUID();
+        LabOrder paid = bookedLabOrder(id, UUID.randomUUID()).markPaid(NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(paid));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        assertThrows(InvalidStateTransitionException.class, () -> service.markCollected(id, "BC-1"));
+    }
+
+    @Test
+    void receiveSampleMovesToProcessing() {
+        UUID id = UUID.randomUUID();
+        LabOrder collected = bookedLabOrder(id, UUID.randomUUID())
+                .markPaid(NOW.minusSeconds(90))
+                .scheduleCollection(NOW, NOW.minusSeconds(60))
+                .collect("BC-1", NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(collected));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        LabOrder processing = service.receiveSample(id);
+
+        assertEquals(LabOrderStatus.PROCESSING, processing.status());
+        verify(repository).save(processing);
+    }
+
+    @Test
+    void receiveSampleRejectsWhenNoSampleIsCollected() {
+        UUID id = UUID.randomUUID();
+        LabOrder scheduled = bookedLabOrder(id, UUID.randomUUID()).markPaid(NOW.minusSeconds(60)).scheduleCollection(NOW, NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(scheduled));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        assertThrows(InvalidStateTransitionException.class, () -> service.receiveSample(id));
+    }
+
+    @Test
+    void rejectSampleMovesToRecollectionNeeded() {
+        UUID id = UUID.randomUUID();
+        LabOrder collected = bookedLabOrder(id, UUID.randomUUID())
+                .markPaid(NOW.minusSeconds(90))
+                .scheduleCollection(NOW, NOW.minusSeconds(60))
+                .collect("BC-1", NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(collected));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        LabOrder rejected = service.rejectSample(id, "hemolyzed");
+
+        assertEquals(LabOrderStatus.RECOLLECTION_NEEDED, rejected.status());
+        assertEquals("hemolyzed", rejected.rejectionReason());
+        verify(repository).save(rejected);
+    }
+
+    @Test
+    void rejectSampleRejectsWhenNoSampleIsCollected() {
+        UUID id = UUID.randomUUID();
+        LabOrder paid = bookedLabOrder(id, UUID.randomUUID()).markPaid(NOW.minusSeconds(30));
+        LabOrderRepository repository = mock(LabOrderRepository.class);
+        when(repository.findById(id)).thenReturn(Optional.of(paid));
+        LabOrderService service = service(repository, mock(LabCatalogueClient.class), mock(EventPublisher.class));
+
+        assertThrows(InvalidStateTransitionException.class, () -> service.rejectSample(id, "hemolyzed"));
+    }
+
+    @Test
     void releaseForFailedPaymentIsANoOpWhenNotBooked() {
         UUID id = UUID.randomUUID();
         LabOrder paid = bookedLabOrder(id, UUID.randomUUID()).markPaid(NOW.minusSeconds(30));

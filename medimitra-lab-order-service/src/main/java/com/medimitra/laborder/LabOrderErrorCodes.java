@@ -18,4 +18,10 @@ public final class LabOrderErrorCodes {
     public static final ErrorCode PAYMENT_NOT_VERIFIED = new ErrorCode("MM-LAB-409-PAYMENT_NOT_VERIFIED");
     /** Thrown when a booking requests a test code that isn't in the lab's catalogue. */
     public static final ErrorCode UNKNOWN_TEST_CODE = new ErrorCode("MM-LAB-404-UNKNOWN_TEST_CODE");
+    /** Thrown when {@code assignCollection} is called on a lab order that is neither {@code PAID} nor {@code RECOLLECTION_NEEDED}. */
+    public static final ErrorCode NOT_READY_FOR_COLLECTION = new ErrorCode("MM-LAB-409-NOT_READY_FOR_COLLECTION");
+    /** Thrown when {@code markCollected} is called on a lab order that isn't {@code COLLECTION_SCHEDULED}. */
+    public static final ErrorCode NOT_COLLECTION_SCHEDULED = new ErrorCode("MM-LAB-409-NOT_COLLECTION_SCHEDULED");
+    /** Thrown when {@code receiveSample}/{@code rejectSample} is called on a lab order that isn't {@code SAMPLE_COLLECTED}. */
+    public static final ErrorCode NOT_SAMPLE_COLLECTED = new ErrorCode("MM-LAB-409-NOT_SAMPLE_COLLECTED");
 }
