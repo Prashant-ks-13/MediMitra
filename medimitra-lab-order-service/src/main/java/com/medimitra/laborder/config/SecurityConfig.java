@@ -12,8 +12,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /**
  * Every endpoint requires a valid token — there is no unauthenticated lab-order endpoint.
- * {@code @EnableMethodSecurity} is here ahead of need for this branch, matching Provider
- * Directory's precedent — lab-staff-only endpoints (a later branch) will use {@code @PreAuthorize}.
+ * {@code @EnableMethodSecurity} backs the {@code @PreAuthorize("hasRole('LAB_STAFF')")} checks on
+ * {@code LabOrderService}'s collection/sample-tracking methods, same pattern as Provider
+ * Directory's {@code ADMIN}-gated methods.
  */
 @Configuration
 @EnableWebSecurity
