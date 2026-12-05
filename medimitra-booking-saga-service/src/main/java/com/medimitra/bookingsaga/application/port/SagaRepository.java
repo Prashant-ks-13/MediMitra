@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface SagaRepository {
 
-    Optional<BookingSaga> findByAppointmentId(UUID appointmentId);
+    Optional<BookingSaga> findByBookingReferenceId(UUID bookingReferenceId);
 
     void save(BookingSaga saga);
 
