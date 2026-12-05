@@ -33,6 +33,9 @@ medimitra:
     scheduling:
       base-url: http://localhost:8088
       audience: medimitra-scheduling
+    lab-order:
+      base-url: http://localhost:8089
+      audience: medimitra-lab-order
     payment:
       base-url: http://localhost:8090
       audience: medimitra-payment
@@ -47,6 +50,8 @@ medimitra:
     topics:
       appointment-booked: medimitra.in.appointment.booked.v1
       appointment-booked-group: medimitra-booking-saga-appointment-booked
+      lab-order-booked: medimitra.in.lab_order.booked.v1
+      lab-order-booked-group: medimitra-booking-saga-lab-order-booked
       payment-succeeded: medimitra.in.payment.succeeded.v1
       payment-succeeded-group: medimitra-booking-saga-payment-succeeded
       payment-failed: medimitra.in.payment.failed.v1

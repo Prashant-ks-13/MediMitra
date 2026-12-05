@@ -2,15 +2,19 @@ package com.medimitra.bookingsaga.config;
 
 import com.medimitra.bookingsaga.application.BookingSagaOrchestrator;
 import com.medimitra.bookingsaga.application.SagaRecoveryJob;
+import com.medimitra.bookingsaga.application.port.LabOrderClient;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
 import com.medimitra.bookingsaga.application.port.ProviderDirectoryClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
+import com.medimitra.bookingsaga.infrastructure.client.RestLabOrderClient;
 import com.medimitra.bookingsaga.infrastructure.client.RestPaymentClient;
 import com.medimitra.bookingsaga.infrastructure.client.RestProviderDirectoryClient;
 import com.medimitra.bookingsaga.infrastructure.client.RestSchedulingClient;
 import com.medimitra.bookingsaga.infrastructure.messaging.AppointmentBookedConsumer;
 import com.medimitra.bookingsaga.infrastructure.messaging.AppointmentBookedKafkaListener;
+import com.medimitra.bookingsaga.infrastructure.messaging.LabOrderBookedConsumer;
+import com.medimitra.bookingsaga.infrastructure.messaging.LabOrderBookedKafkaListener;
 import com.medimitra.bookingsaga.infrastructure.messaging.PaymentFailedConsumer;
 import com.medimitra.bookingsaga.infrastructure.messaging.PaymentFailedKafkaListener;
 import com.medimitra.bookingsaga.infrastructure.messaging.PaymentSucceededConsumer;
@@ -47,6 +51,12 @@ public class BookingSagaConfiguration {
     }
 
     @Bean
+    public LabOrderClient labOrderClient(RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, BookingSagaProperties properties) {
+        BookingSagaProperties.LabOrder config = properties.getLabOrder();
+        return new RestLabOrderClient(restClientBuilder, config.getBaseUrl(), serviceTokenProvider, config.getAudience());
+    }
+
+    @Bean
     public ProviderDirectoryClient providerDirectoryClient(
             RestClient.Builder restClientBuilder, ServiceTokenProvider serviceTokenProvider, BookingSagaProperties properties) {
         BookingSagaProperties.ProviderDirectory config = properties.getProviderDirectory();
@@ -58,6 +68,7 @@ public class BookingSagaConfiguration {
             SagaRepository sagaRepository,
             PaymentClient paymentClient,
             SchedulingClient schedulingClient,
+            LabOrderClient labOrderClient,
             ProviderDirectoryClient providerDirectoryClient,
             EventPublisher eventPublisher,
             ClockProvider clockProvider,
@@ -65,8 +76,8 @@ public class BookingSagaConfiguration {
             BookingSagaProperties properties) {
         BookingSagaProperties.Pricing pricing = properties.getPricing();
         return new BookingSagaOrchestrator(
-                sagaRepository, paymentClient, schedulingClient, providerDirectoryClient, eventPublisher, clockProvider, idGenerator,
-                new Money(pricing.getAmountMinor(), pricing.getCurrency()), pricing.getMethod());
+                sagaRepository, paymentClient, schedulingClient, labOrderClient, providerDirectoryClient, eventPublisher, clockProvider,
+                idGenerator, new Money(pricing.getAmountMinor(), pricing.getCurrency()), pricing.getMethod());
     }
 
     @Bean
@@ -78,6 +89,17 @@ public class BookingSagaConfiguration {
     @Bean
     public AppointmentBookedKafkaListener appointmentBookedKafkaListener(EventEnvelopeCodec codec, AppointmentBookedConsumer consumer) {
         return new AppointmentBookedKafkaListener(codec, consumer);
+    }
+
+    @Bean
+    public LabOrderBookedConsumer labOrderBookedConsumer(
+            ProcessedEventRepository processedEventRepository, ClockProvider clockProvider, BookingSagaOrchestrator orchestrator) {
+        return new LabOrderBookedConsumer(processedEventRepository, clockProvider, orchestrator);
+    }
+
+    @Bean
+    public LabOrderBookedKafkaListener labOrderBookedKafkaListener(EventEnvelopeCodec codec, LabOrderBookedConsumer consumer) {
+        return new LabOrderBookedKafkaListener(codec, consumer);
     }
 
     @Bean
