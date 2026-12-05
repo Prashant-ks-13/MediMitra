@@ -7,12 +7,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.medimitra.bookingsaga.application.port.LabOrderClient;
 import com.medimitra.bookingsaga.application.port.PaymentClient;
 import com.medimitra.bookingsaga.application.port.PaymentOutcome;
 import com.medimitra.bookingsaga.application.port.ProviderDirectoryClient;
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.application.port.SchedulingClient;
 import com.medimitra.bookingsaga.domain.BookingSaga;
+import com.medimitra.bookingsaga.domain.BookingType;
 import com.medimitra.common.core.Money;
 import com.medimitra.common.core.RandomIdGenerator;
 import com.medimitra.common.core.Region;
@@ -23,7 +25,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -37,18 +38,18 @@ class SagaRecoveryJobTest {
 
     private BookingSagaOrchestrator orchestrator(SagaRepository sagaRepository, PaymentClient paymentClient, SchedulingClient schedulingClient) {
         return new BookingSagaOrchestrator(
-                sagaRepository, paymentClient, schedulingClient, mock(ProviderDirectoryClient.class), mock(EventPublisher.class), clockProvider,
-                new RandomIdGenerator(), PLACEHOLDER_AMOUNT, "UPI");
+                sagaRepository, paymentClient, schedulingClient, mock(LabOrderClient.class), mock(ProviderDirectoryClient.class),
+                mock(EventPublisher.class), clockProvider, new RandomIdGenerator(), PLACEHOLDER_AMOUNT, "UPI");
     }
 
     @Test
     void resumeStuckSagasConfirmsAStuckSagaThatPaymentNowReportsCaptured() {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
-        BookingSaga stuck = BookingSaga.create(UUID.randomUUID(), appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW.minusSeconds(600));
+        BookingSaga stuck = BookingSaga.create(
+                UUID.randomUUID(), BookingType.APPOINTMENT, appointmentId, paymentId, PLACEHOLDER_AMOUNT, Region.IN, NOW.minusSeconds(600));
         SagaRepository sagaRepository = mock(SagaRepository.class);
         when(sagaRepository.findStuckPaymentCreated(eq(NOW.minusSeconds(300)))).thenReturn(List.of(stuck));
-        when(sagaRepository.findByAppointmentId(appointmentId)).thenReturn(Optional.of(stuck));
         PaymentClient paymentClient = mock(PaymentClient.class);
         when(paymentClient.fetchStatus(paymentId)).thenReturn(PaymentOutcome.CAPTURED);
         SchedulingClient schedulingClient = mock(SchedulingClient.class);

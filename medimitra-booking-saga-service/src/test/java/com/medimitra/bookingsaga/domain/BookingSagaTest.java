@@ -17,7 +17,8 @@ class BookingSagaTest {
 
     @Test
     void createStartsInPaymentCreatedStatus() {
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
+        BookingSaga saga =
+                BookingSaga.create(UUID.randomUUID(), BookingType.APPOINTMENT, UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
 
         assertEquals(SagaStatus.PAYMENT_CREATED, saga.status());
         assertTrue(saga.isPaymentCreated());
@@ -26,7 +27,8 @@ class BookingSagaTest {
 
     @Test
     void confirmMovesToConfirmedAndClearsFailureReason() {
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
+        BookingSaga saga =
+                BookingSaga.create(UUID.randomUUID(), BookingType.APPOINTMENT, UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
 
         BookingSaga confirmed = saga.confirm(NOW.plusSeconds(30));
 
@@ -37,11 +39,20 @@ class BookingSagaTest {
 
     @Test
     void failMovesToFailedAndRecordsTheReason() {
-        BookingSaga saga = BookingSaga.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
+        BookingSaga saga =
+                BookingSaga.create(UUID.randomUUID(), BookingType.APPOINTMENT, UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
 
         BookingSaga failed = saga.fail("LATE_PAYMENT", NOW.plusSeconds(30));
 
         assertEquals(SagaStatus.FAILED, failed.status());
         assertEquals("LATE_PAYMENT", failed.failureReason());
+    }
+
+    @Test
+    void createPreservesTheBookingType() {
+        BookingSaga saga =
+                BookingSaga.create(UUID.randomUUID(), BookingType.LAB_ORDER, UUID.randomUUID(), UUID.randomUUID(), AMOUNT, Region.IN, NOW);
+
+        assertEquals(BookingType.LAB_ORDER, saga.bookingType());
     }
 }

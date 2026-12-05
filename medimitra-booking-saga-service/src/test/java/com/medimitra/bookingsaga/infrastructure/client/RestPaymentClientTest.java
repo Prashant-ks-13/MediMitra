@@ -1,8 +1,10 @@
 package com.medimitra.bookingsaga.infrastructure.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.medimitra.bookingsaga.application.port.PaymentOutcome;
+import com.medimitra.bookingsaga.domain.BookingType;
 import com.medimitra.common.core.Money;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -35,9 +37,11 @@ class RestPaymentClientTest {
         UUID appointmentId = UUID.randomUUID();
         UUID paymentId = UUID.randomUUID();
         AtomicReference<String> idempotencyKey = new AtomicReference<>();
+        AtomicReference<String> requestBody = new AtomicReference<>();
         server = HttpServer.create(new InetSocketAddress(0), 0);
         server.createContext("/api/v1/payments", exchange -> {
             idempotencyKey.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes()));
             byte[] body = ("{\"id\":\"" + paymentId + "\"}").getBytes();
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(201, body.length);
@@ -47,10 +51,12 @@ class RestPaymentClientTest {
         });
         server.start();
 
-        UUID result = clientFor(server.getAddress().getPort()).createPayment(appointmentId, new Money(50_000, "INR"), "UPI");
+        UUID result =
+                clientFor(server.getAddress().getPort()).createPayment(BookingType.APPOINTMENT, appointmentId, new Money(50_000, "INR"), "UPI");
 
         assertEquals(paymentId, result);
         assertEquals("booking-saga:create-payment:" + appointmentId, idempotencyKey.get());
+        assertTrue(requestBody.get().contains("\"bookingType\":\"APPOINTMENT\""));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.medimitra.bookingsaga.infrastructure.persistence;
 
 import com.medimitra.bookingsaga.application.port.SagaRepository;
 import com.medimitra.bookingsaga.domain.BookingSaga;
+import com.medimitra.bookingsaga.domain.BookingType;
 import com.medimitra.bookingsaga.domain.SagaStatus;
 import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
@@ -26,15 +27,16 @@ public class JpaSagaRepository implements SagaRepository {
     }
 
     @Override
-    public Optional<BookingSaga> findByAppointmentId(UUID appointmentId) {
-        return jpaRepository.findByAppointmentId(appointmentId).map(JpaSagaRepository::toDomain);
+    public Optional<BookingSaga> findByBookingReferenceId(UUID bookingReferenceId) {
+        return jpaRepository.findByBookingReferenceId(bookingReferenceId).map(JpaSagaRepository::toDomain);
     }
 
     @Override
     public void save(BookingSaga saga) {
         jpaRepository.save(new BookingSagaJpaEntity(
-                saga.id(), saga.appointmentId(), saga.paymentId(), saga.amount().amountMinor(), saga.amount().currency(),
-                saga.region().name(), saga.status().name(), saga.failureReason(), saga.createdAt(), saga.updatedAt()));
+                saga.id(), saga.bookingType().name(), saga.bookingReferenceId(), saga.paymentId(), saga.amount().amountMinor(),
+                saga.amount().currency(), saga.region().name(), saga.status().name(), saga.failureReason(), saga.createdAt(),
+                saga.updatedAt()));
     }
 
     @Override
@@ -46,8 +48,8 @@ public class JpaSagaRepository implements SagaRepository {
 
     private static BookingSaga toDomain(BookingSagaJpaEntity entity) {
         return new BookingSaga(
-                entity.getId(), entity.getAppointmentId(), entity.getPaymentId(), new Money(entity.getAmountMinor(), entity.getCurrency()),
-                Region.valueOf(entity.getRegion()), SagaStatus.valueOf(entity.getStatus()), entity.getFailureReason(), entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getId(), BookingType.valueOf(entity.getBookingType()), entity.getBookingReferenceId(), entity.getPaymentId(),
+                new Money(entity.getAmountMinor(), entity.getCurrency()), Region.valueOf(entity.getRegion()),
+                SagaStatus.valueOf(entity.getStatus()), entity.getFailureReason(), entity.getCreatedAt(), entity.getUpdatedAt());
     }
 }

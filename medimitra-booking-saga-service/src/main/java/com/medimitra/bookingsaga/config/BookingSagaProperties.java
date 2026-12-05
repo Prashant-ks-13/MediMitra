@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class BookingSagaProperties {
 
     private final Scheduling scheduling = new Scheduling();
+    private final LabOrder labOrder = new LabOrder();
     private final Payment payment = new Payment();
     private final ProviderDirectory providerDirectory = new ProviderDirectory();
     private final Pricing pricing = new Pricing();
@@ -14,6 +15,10 @@ public class BookingSagaProperties {
 
     public Scheduling getScheduling() {
         return scheduling;
+    }
+
+    public LabOrder getLabOrder() {
+        return labOrder;
     }
 
     public Payment getPayment() {
@@ -33,6 +38,27 @@ public class BookingSagaProperties {
     }
 
     public static class Scheduling {
+        private String baseUrl;
+        private String audience;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+    }
+
+    public static class LabOrder {
         private String baseUrl;
         private String audience;
 
