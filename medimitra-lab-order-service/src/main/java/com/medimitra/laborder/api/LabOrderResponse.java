@@ -21,6 +21,8 @@ public record LabOrderResponse(
         String cancelledReason,
         String sampleBarcode,
         String rejectionReason,
+        List<ResultLineResponse> results,
+        String lastAmendmentReason,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -29,6 +31,8 @@ public record LabOrderResponse(
                 labOrder.id(), labOrder.patientId(), labOrder.bookedBy(), labOrder.labId(),
                 labOrder.items().stream().map(LabOrderItemResponse::from).toList(), labOrder.collectionType(), labOrder.collectionAt(),
                 labOrder.priceSnapshot().amountMinor(), labOrder.priceSnapshot().currency(), labOrder.preferredMethod(), labOrder.status(),
-                labOrder.cancelledReason(), labOrder.sampleBarcode(), labOrder.rejectionReason(), labOrder.createdAt(), labOrder.updatedAt());
+                labOrder.cancelledReason(), labOrder.sampleBarcode(), labOrder.rejectionReason(),
+                labOrder.results().stream().map(ResultLineResponse::from).toList(), labOrder.lastAmendmentReason(), labOrder.createdAt(),
+                labOrder.updatedAt());
     }
 }
