@@ -15,8 +15,11 @@ class BookingSagaJpaEntity {
     @Id
     private UUID id;
 
+    @Column(nullable = false)
+    private String bookingType;
+
     @Column(nullable = false, unique = true)
-    private UUID appointmentId;
+    private UUID bookingReferenceId;
 
     @Column(nullable = false)
     private UUID paymentId;
@@ -47,7 +50,8 @@ class BookingSagaJpaEntity {
 
     BookingSagaJpaEntity(
             UUID id,
-            UUID appointmentId,
+            String bookingType,
+            UUID bookingReferenceId,
             UUID paymentId,
             long amountMinor,
             String currency,
@@ -57,7 +61,8 @@ class BookingSagaJpaEntity {
             Instant createdAt,
             Instant updatedAt) {
         this.id = id;
-        this.appointmentId = appointmentId;
+        this.bookingType = bookingType;
+        this.bookingReferenceId = bookingReferenceId;
         this.paymentId = paymentId;
         this.amountMinor = amountMinor;
         this.currency = currency;
@@ -72,8 +77,12 @@ class BookingSagaJpaEntity {
         return id;
     }
 
-    UUID getAppointmentId() {
-        return appointmentId;
+    String getBookingType() {
+        return bookingType;
+    }
+
+    UUID getBookingReferenceId() {
+        return bookingReferenceId;
     }
 
     UUID getPaymentId() {
