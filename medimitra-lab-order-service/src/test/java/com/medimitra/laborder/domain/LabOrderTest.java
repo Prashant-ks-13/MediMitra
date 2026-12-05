@@ -132,6 +132,44 @@ class LabOrderTest {
     }
 
     @Test
+    void publishResultsMovesToResultsPublishedAndStoresTheLines() {
+        LabOrder processing = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW)
+                .scheduleCollection(NOW, NOW)
+                .collect("BC-1", NOW)
+                .startProcessing(NOW);
+        List<ResultLine> results = List.of(new ResultLine(UUID.randomUUID(), "CBC", 13.5, "g/dL", "12.0-15.5", ResultFlag.NORMAL));
+
+        LabOrder published = processing.publishResults(results, NOW.plusSeconds(60));
+
+        assertEquals(LabOrderStatus.RESULTS_PUBLISHED, published.status());
+        assertEquals(results, published.results());
+        assertTrue(published.canAmend());
+    }
+
+    @Test
+    void amendResultsMovesToAmendedAndRecordsTheReason() {
+        List<ResultLine> original = List.of(new ResultLine(UUID.randomUUID(), "CBC", 13.5, "g/dL", "12.0-15.5", ResultFlag.NORMAL));
+        LabOrder published = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW)
+                .scheduleCollection(NOW, NOW)
+                .collect("BC-1", NOW)
+                .startProcessing(NOW)
+                .publishResults(original, NOW);
+        List<ResultLine> corrected =
+                List.of(new ResultLine(original.get(0).observationId(), "CBC", 11.0, "g/dL", "12.0-15.5", ResultFlag.LOW));
+
+        LabOrder amended = published.amendResults(corrected, "transcription error", NOW.plusSeconds(60));
+
+        assertEquals(LabOrderStatus.AMENDED, amended.status());
+        assertEquals(corrected, amended.results());
+        assertEquals("transcription error", amended.lastAmendmentReason());
+        assertTrue(amended.canAmend());
+    }
+
+    @Test
     void isOwnedByComparesBookedBy() {
         UUID bookedBy = UUID.randomUUID();
         LabOrder labOrder = LabOrder.book(

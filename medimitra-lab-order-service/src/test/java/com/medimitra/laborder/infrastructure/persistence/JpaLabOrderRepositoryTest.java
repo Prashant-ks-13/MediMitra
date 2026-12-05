@@ -8,6 +8,8 @@ import com.medimitra.common.core.Money;
 import com.medimitra.common.core.Region;
 import com.medimitra.laborder.domain.LabOrder;
 import com.medimitra.laborder.domain.LabOrderItem;
+import com.medimitra.laborder.domain.ResultFlag;
+import com.medimitra.laborder.domain.ResultLine;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +64,24 @@ class JpaLabOrderRepositoryTest {
 
         LabOrder found = repository.findById(labOrder.id()).orElseThrow();
         assertEquals(paid, found);
+    }
+
+    @Test
+    void savePersistsResultsAndLastAmendmentReasonOnAmend() {
+        JpaLabOrderRepository repository = new JpaLabOrderRepository(jpaRepository);
+        LabOrder labOrder = newLabOrder(UUID.randomUUID());
+        repository.save(labOrder);
+        List<ResultLine> original = List.of(new ResultLine(UUID.randomUUID(), "CBC", 13.5, "g/dL", "12.0-15.5", ResultFlag.NORMAL));
+        LabOrder published = labOrder.publishResults(original, Instant.parse("2026-01-05T09:10:00Z"));
+        repository.save(published);
+        List<ResultLine> corrected =
+                List.of(new ResultLine(original.get(0).observationId(), "CBC", 11.0, "g/dL", "12.0-15.5", ResultFlag.LOW));
+        LabOrder amended = published.amendResults(corrected, "transcription error", Instant.parse("2026-01-05T09:15:00Z"));
+        repository.save(amended);
+
+        LabOrder found = repository.findById(labOrder.id()).orElseThrow();
+
+        assertEquals(amended, found);
     }
 
     @Test
