@@ -24,4 +24,12 @@ public final class LabOrderErrorCodes {
     public static final ErrorCode NOT_COLLECTION_SCHEDULED = new ErrorCode("MM-LAB-409-NOT_COLLECTION_SCHEDULED");
     /** Thrown when {@code receiveSample}/{@code rejectSample} is called on a lab order that isn't {@code SAMPLE_COLLECTED}. */
     public static final ErrorCode NOT_SAMPLE_COLLECTED = new ErrorCode("MM-LAB-409-NOT_SAMPLE_COLLECTED");
+    /** Thrown when {@code ResultPublishingService.publish} is called on a lab order that isn't {@code PROCESSING}. */
+    public static final ErrorCode NOT_PROCESSING = new ErrorCode("MM-LAB-409-NOT_PROCESSING");
+    /** Thrown when {@code ResultPublishingService.amend} is called on a lab order with no published results to correct. */
+    public static final ErrorCode CANNOT_AMEND = new ErrorCode("MM-LAB-409-CANNOT_AMEND");
+    /** Thrown when the lab has no {@code resultSigningKey} configured in Provider Directory. */
+    public static final ErrorCode NO_SIGNING_KEY = new ErrorCode("MM-LAB-409-NO_SIGNING_KEY");
+    /** Thrown when a signed result payload's signature does not verify against the lab's {@code resultSigningKey} (section 3.1 zero trust). */
+    public static final ErrorCode INVALID_RESULT_SIGNATURE = new ErrorCode("MM-LAB-409-INVALID_RESULT_SIGNATURE");
 }
