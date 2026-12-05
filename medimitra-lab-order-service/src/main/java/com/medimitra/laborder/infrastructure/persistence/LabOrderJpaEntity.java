@@ -59,6 +59,12 @@ class LabOrderJpaEntity {
 
     private String rejectionReason;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "lab_order_result", joinColumns = @JoinColumn(name = "lab_order_id"))
+    private List<ResultLineEmbeddable> results = new ArrayList<>();
+
+    private String lastAmendmentReason;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -85,6 +91,8 @@ class LabOrderJpaEntity {
             String cancelledReason,
             String sampleBarcode,
             String rejectionReason,
+            List<ResultLineEmbeddable> results,
+            String lastAmendmentReason,
             Instant createdAt,
             Instant updatedAt) {
         this.id = id;
@@ -102,6 +110,8 @@ class LabOrderJpaEntity {
         this.cancelledReason = cancelledReason;
         this.sampleBarcode = sampleBarcode;
         this.rejectionReason = rejectionReason;
+        this.results = new ArrayList<>(results);
+        this.lastAmendmentReason = lastAmendmentReason;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -164,6 +174,14 @@ class LabOrderJpaEntity {
 
     String getRejectionReason() {
         return rejectionReason;
+    }
+
+    List<ResultLineEmbeddable> getResults() {
+        return results;
+    }
+
+    String getLastAmendmentReason() {
+        return lastAmendmentReason;
     }
 
     Instant getCreatedAt() {
