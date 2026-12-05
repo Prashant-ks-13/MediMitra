@@ -55,6 +55,10 @@ class LabOrderJpaEntity {
 
     private String cancelledReason;
 
+    private String sampleBarcode;
+
+    private String rejectionReason;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -79,6 +83,8 @@ class LabOrderJpaEntity {
             String region,
             String status,
             String cancelledReason,
+            String sampleBarcode,
+            String rejectionReason,
             Instant createdAt,
             Instant updatedAt) {
         this.id = id;
@@ -94,6 +100,8 @@ class LabOrderJpaEntity {
         this.region = region;
         this.status = status;
         this.cancelledReason = cancelledReason;
+        this.sampleBarcode = sampleBarcode;
+        this.rejectionReason = rejectionReason;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -148,6 +156,14 @@ class LabOrderJpaEntity {
 
     String getCancelledReason() {
         return cancelledReason;
+    }
+
+    String getSampleBarcode() {
+        return sampleBarcode;
+    }
+
+    String getRejectionReason() {
+        return rejectionReason;
     }
 
     Instant getCreatedAt() {
