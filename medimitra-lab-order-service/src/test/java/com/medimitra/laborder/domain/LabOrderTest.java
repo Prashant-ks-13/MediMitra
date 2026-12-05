@@ -62,6 +62,76 @@ class LabOrderTest {
     }
 
     @Test
+    void scheduleCollectionMovesToCollectionScheduledAndSetsTheAssignedSlot() {
+        LabOrder paid = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW);
+        Instant assignedSlot = NOW.plusSeconds(7200);
+
+        LabOrder scheduled = paid.scheduleCollection(assignedSlot, NOW.plusSeconds(60));
+
+        assertEquals(LabOrderStatus.COLLECTION_SCHEDULED, scheduled.status());
+        assertEquals(assignedSlot, scheduled.collectionAt());
+        assertTrue(scheduled.isCollectionScheduled());
+    }
+
+    @Test
+    void canScheduleCollectionIsTrueForPaidAndRecollectionNeeded() {
+        LabOrder paid = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW);
+        LabOrder recollectionNeeded = paid
+                .scheduleCollection(NOW, NOW)
+                .collect("BC-1", NOW)
+                .rejectSample("hemolyzed", NOW);
+
+        assertTrue(paid.canScheduleCollection());
+        assertTrue(recollectionNeeded.canScheduleCollection());
+        assertFalse(recollectionNeeded.isSampleCollected());
+    }
+
+    @Test
+    void collectMovesToSampleCollectedAndRecordsTheBarcode() {
+        LabOrder scheduled = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW)
+                .scheduleCollection(NOW, NOW);
+
+        LabOrder collected = scheduled.collect("BC-123", NOW.plusSeconds(60));
+
+        assertEquals(LabOrderStatus.SAMPLE_COLLECTED, collected.status());
+        assertEquals("BC-123", collected.sampleBarcode());
+        assertTrue(collected.isSampleCollected());
+    }
+
+    @Test
+    void startProcessingMovesToProcessing() {
+        LabOrder collected = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW)
+                .scheduleCollection(NOW, NOW)
+                .collect("BC-1", NOW);
+
+        LabOrder processing = collected.startProcessing(NOW.plusSeconds(60));
+
+        assertEquals(LabOrderStatus.PROCESSING, processing.status());
+    }
+
+    @Test
+    void rejectSampleMovesToRecollectionNeededAndRecordsTheReason() {
+        LabOrder collected = LabOrder
+                .book(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), items(), "HOME", NOW, new Money(5000, "INR"), null, Region.IN, NOW)
+                .markPaid(NOW)
+                .scheduleCollection(NOW, NOW)
+                .collect("BC-1", NOW);
+
+        LabOrder rejected = collected.rejectSample("insufficient volume", NOW.plusSeconds(60));
+
+        assertEquals(LabOrderStatus.RECOLLECTION_NEEDED, rejected.status());
+        assertEquals("insufficient volume", rejected.rejectionReason());
+    }
+
+    @Test
     void isOwnedByComparesBookedBy() {
         UUID bookedBy = UUID.randomUUID();
         LabOrder labOrder = LabOrder.book(
