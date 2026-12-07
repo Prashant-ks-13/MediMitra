@@ -1,0 +1,49 @@
+server:
+  port: 8095
+
+spring:
+  application:
+    name: medimitra-notification-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medimitra_notification
+    username: medimitra
+    password: medimitra
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+medimitra:
+  # Placeholder cell config; each deployed cell overrides these for its own Keycloak realm.
+  security:
+    issuer: https://auth.in.medimitra.dev
+    jwks-uri: https://auth.in.medimitra.dev/.well-known/jwks.json
+    audience: medimitra-notification
+    region: IN
+    service-token:
+      token-uri: https://auth.in.medimitra.dev/realms/medimitra-in/protocol/openid-connect/token
+      client-id: notification-service
+      client-secret: changeme
+    patient-directory:
+      base-url: http://localhost:8082
+      audience: medimitra-patient-profile
+
+  messaging:
+    relay:
+      fixed-delay-ms: 2000
+
+  notification:
+    identity-access:
+      base-url: http://localhost:8081
+      audience: medimitra-identity-access
+    topics:
+      appointment-booked: medimitra.in.appointment.booked.v1
+      appointment-booked-group: medimitra-notification-appointment-booked
+      lab-order-booked: medimitra.in.lab_order.booked.v1
+      lab-order-booked-group: medimitra-notification-lab-order-booked
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
